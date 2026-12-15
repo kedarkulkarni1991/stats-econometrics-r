@@ -21,6 +21,18 @@ rmd_files:
   - "10-dummy-variables.Rmd"
   - "11-panel-data.Rmd"
 
+# Part 2. Statistical learning. The goal shifts from inference to prediction:
+# test error rather than training error, flexibility chosen rather than
+# maximised. Units 12-14 build the framework, 15-17 apply it, and 18 removes
+# the outcome variable altogether.
+  - "12-statistical-learning.Rmd"
+  - "13-model-accuracy.Rmd"
+  - "14-cross-validation.Rmd"
+  - "15-classification.Rmd"
+  - "16-regularization.Rmd"
+  - "17-trees.Rmd"
+  - "18-unsupervised-learning.Rmd"
+
 language:
   ui:
     chapter_name: "Unit "

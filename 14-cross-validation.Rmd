@@ -1,0 +1,408 @@
+# Cross-Validation: Estimating Test Error {#cross-validation}
+
+```{r setup-14, include = FALSE}
+source("_common.R")
+library(ggplot2)
+```
+
+Units \@ref(statistical-learning) and \@ref(model-accuracy) established what we
+want. Test error is the target, flexibility must be chosen rather than
+maximised, and training error is no guide because it always favours the more
+complicated model.
+
+Both units then cheated. Unit \@ref(model-accuracy) had a thousand fresh
+observations and the true $f$. Real work has neither: one data set, no spare
+observations, and no way to look up the answer.
+
+This unit is about getting an honest estimate of test error out of a single
+sample. The idea is simple enough to state in one sentence — **hide part of the
+data from the model, then test on what you hid** — and the whole unit is about
+doing it well.
+
+::: {.question}
+You have 74 cars and no more. How do you find out how your model performs on a
+car it has never seen?
+:::
+
+## The validation set approach, and why it disappoints {#cv-validation}
+
+The obvious method is the one we have been using. Split the data in two, fit on
+one half, evaluate on the other.
+
+It works, and it has two real defects.
+
+```{r cv-unstable}
+cars <- read.csv("data/car-mileage.csv")
+degrees <- 1:8
+
+one_split <- function(seed) {
+  set.seed(seed)
+  tr <- sample(nrow(cars), 52)
+  sapply(degrees, function(d) {
+    f <- lm(mileage_kmpl ~ poly(weight_kg, d), data = cars[tr, ])
+    mean((cars$mileage_kmpl[-tr] - predict(f, cars[-tr, ]))^2)
+  })
+}
+
+splits <- t(sapply(1:10, one_split))
+colnames(splits) <- paste0("deg", degrees)
+
+round(splits[, 1:5], 2)
+apply(splits[, 1:5], 1, which.min)
+```
+
+Ten splits of the same 74 cars. Look along the `deg5` column: the estimated test
+error for one and the same model ranges from about 6 to over 500, depending
+purely on which 22 cars happened to be held out. The selected degree is not
+consistent either — these ten splits return five different answers.
+
+::: {.watchout}
+**Defect one: high variance.** The estimate depends on which observations
+happened to fall in the test set. With a small sample this is not a minor
+wobble — it can change the model you select.
+
+**Defect two: wasted data.** We fitted on 52 cars when we have 74. Methods do
+better with more data, so this estimate is **pessimistic**: it reports the error
+of a model trained on 70% of the data, not of the model we would actually
+deploy.
+:::
+
+Both defects have the same root. We used each observation for exactly one
+purpose. Cross-validation uses every observation for both.
+
+## Leave-one-out cross-validation {#cv-loocv}
+
+Take the idea to its extreme. Hold out a **single** observation, fit on the other
+$n - 1$, and predict the one you held out. Then repeat, holding out each
+observation in turn.
+
+$$\mathrm{CV}_{(n)} = \frac{1}{n}\sum_{i=1}^{n}\bigl(y_i - \hat y_{(-i)}\bigr)^2,$$
+
+where $\hat y_{(-i)}$ is the prediction for observation $i$ from a model fitted
+without it.
+
+Each individual squared error is a nearly unbiased estimate of test error,
+because observation $i$ played no part in the fit. Any one of them is wildly
+noisy, being based on a single point — but we average $n$ of them.
+
+::: {.keyidea}
+LOOCV has **low bias**, because every model is trained on $n - 1$ observations,
+almost the full sample. And it has **no randomness**: there is no split to
+choose, so running it twice gives the same answer twice.
+:::
+
+```{r cv-loocv-manual}
+loocv_manual <- function(d) {
+  errs <- numeric(nrow(cars))
+  for (i in seq_len(nrow(cars))) {
+    f <- lm(mileage_kmpl ~ poly(weight_kg, d), data = cars[-i, ])
+    errs[i] <- (cars$mileage_kmpl[i] - predict(f, cars[i, ]))^2
+  }
+  mean(errs)
+}
+
+loocv <- sapply(degrees, loocv_manual)
+round(loocv, 3)
+degrees[which.min(loocv)]
+```
+
+One number per model, no seed, no argument about the split.
+
+### A shortcut worth knowing {-}
+
+LOOCV looks expensive: $n$ model fits. For least squares there is a remarkable
+identity that gets it from a **single** fit:
+
+$$\mathrm{CV}_{(n)} = \frac{1}{n}\sum_{i=1}^{n}
+  \left(\frac{y_i - \hat y_i}{1 - h_i}\right)^2,$$
+
+where $\hat y_i$ is the ordinary fitted value and $h_i$ is the **leverage** of
+observation $i$ — how strongly that observation pulls its own fitted value
+towards itself.
+
+```{r cv-shortcut}
+loocv_fast <- function(d) {
+  f <- lm(mileage_kmpl ~ poly(weight_kg, d), data = cars)
+  mean((resid(f) / (1 - hatvalues(f)))^2)
+}
+
+round(sapply(degrees, loocv_fast), 3)
+
+all.equal(sapply(degrees, loocv_fast), loocv)
+```
+
+Identical to the loop, from one fit instead of 74.
+
+::: {.intuition}
+The formula says: inflate each residual according to how much the observation
+influenced its own prediction. A high-leverage point flatters the model, because
+the model bent towards it — dividing by $1 - h_i$ undoes exactly that flattery.
+:::
+
+This shortcut applies to least squares and polynomial regression. For most other
+methods, LOOCV really does mean $n$ fits, which is why the next section exists.
+
+## k-fold cross-validation {#cv-kfold}
+
+LOOCV is expensive for anything but least squares. **$k$-fold** cross-validation
+is the compromise used in practice.
+
+Split the data into $k$ roughly equal **folds**. Treat fold 1 as the validation
+set and fit on the other $k - 1$; then fold 2; and so on. Average the $k$
+resulting errors:
+
+$$\mathrm{CV}_{(k)} = \frac{1}{k}\sum_{j=1}^{k}\mathrm{MSE}_j.$$
+
+Every observation is used for validation exactly once and for training $k - 1$
+times. Typical choices are $k = 5$ or $k = 10$.
+
+```{r cv-kfold}
+kfold <- function(d, k = 10, seed = 1) {
+  set.seed(seed)
+  fold <- sample(rep(1:k, length.out = nrow(cars)))
+  mean(sapply(1:k, function(j) {
+    f <- lm(mileage_kmpl ~ poly(weight_kg, d), data = cars[fold != j, ])
+    mean((cars$mileage_kmpl[fold == j] - predict(f, cars[fold == j, ]))^2)
+  }))
+}
+
+cv10 <- sapply(degrees, kfold)
+round(cv10, 3)
+degrees[which.min(cv10)]
+```
+
+```{r cv-compare, fig.cap = "Ten validation-set splits (grey) against LOOCV and 10-fold CV. The vertical axis is clipped at 30, so the worst single-split estimates run off the top of the plot.", fig.height = 4.2}
+vs_long <- do.call(rbind, lapply(1:10, function(i)
+  data.frame(degree = degrees, mse = splits[i, ], grp = paste0("split", i),
+             kind = "Single validation split")))
+
+cv_long <- rbind(
+  data.frame(degree = degrees, mse = loocv, grp = "loocv", kind = "LOOCV"),
+  data.frame(degree = degrees, mse = cv10,  grp = "cv10",  kind = "10-fold CV"))
+
+ggplot(mapping = aes(degree, mse, group = grp)) +
+  geom_line(data = vs_long, colour = book_palette$soft, linewidth = 0.6) +
+  geom_line(data = cv_long, aes(colour = kind), linewidth = 1) +
+  scale_x_continuous(breaks = degrees) +
+  scale_colour_manual(values = c("LOOCV" = book_palette$reject,
+                                 "10-fold CV" = book_palette$accent)) +
+  coord_cartesian(ylim = c(0, 30)) +
+  labs(x = "Degree of polynomial", y = "Estimated test MSE", colour = NULL,
+       title = "Why cross-validation is worth the trouble") +
+  theme_book() +
+  theme(legend.position = "bottom")
+```
+
+The grey lines are the ten single splits, fanning out across the plot. The two
+coloured lines sit almost on top of one another.
+
+They do not pick exactly the same winner — LOOCV's minimum is at degree 2 and
+10-fold's at degree 3 — but that disagreement is worth far less than it looks:
+their estimated errors at degrees 2, 3 and 4 differ in the second decimal place.
+Both are saying the same thing, which is that a low-degree polynomial is right
+and the precise choice among 2, 3 and 4 barely matters. Compare that with the
+single splits, which disagreed about the error of one model by a factor of
+eighty.
+
+## Which should you use? {#cv-which}
+
+There is a bias--variance trade-off in the *estimator of test error* itself,
+which is a slightly dizzying thought but a useful one.
+
+| | Training set size | Bias of the estimate | Variance of the estimate |
+|:--|:--|:--|:--|
+| Validation set | ~50–70% of $n$ | High (pessimistic) | High |
+| LOOCV | $n - 1$ | Lowest | Can be high |
+| $k$-fold ($k=5,10$) | $\frac{k-1}{k}n$ | Low | Lowest |
+
+LOOCV trains on almost everything, so its estimate is nearly unbiased. But its
+$n$ models are fitted on nearly identical data sets, so their errors are highly
+**correlated**, and averaging correlated quantities reduces variance far less
+than averaging independent ones.
+
+$k$-fold trains on a little less data, so it is slightly more pessimistic. In
+exchange its $k$ models are trained on more genuinely different subsets, so the
+average is more stable — and it costs $k$ fits instead of $n$.
+
+::: {.keyidea}
+**$k = 5$ or $k = 10$ is the standard choice**, and not merely for speed. It
+usually estimates test error *better* than LOOCV, because the gain in stability
+outweighs the small increase in bias.
+:::
+
+## Two ways to get this badly wrong {#cv-mistakes}
+
+Cross-validation is easy to run and easy to invalidate. Both mistakes below
+produce results that look excellent and are worthless.
+
+### Selecting on all the data first {-}
+
+Suppose you screen 500 predictors, keep the 10 most correlated with the outcome,
+*then* cross-validate a model using those 10.
+
+The error estimate is badly optimistic, and it is not a subtle effect. The
+screening step looked at every observation, including the ones later held out,
+so no fold was ever genuinely unseen. The chosen predictors were chosen partly
+because of noise in the validation folds.
+
+::: {.watchout}
+**Every** step that uses the outcome — variable screening, transformations,
+tuning, imputation choices — must happen **inside** the cross-validation loop,
+separately in each fold. If a step peeks at the whole data set, the resulting
+estimate is not a test error.
+:::
+
+### Using the same data to choose and to report {-}
+
+If you cross-validate twenty models and report the best cross-validated error as
+your estimate of performance, that number is optimistic too. You selected the
+minimum of twenty noisy quantities, and the minimum of noisy quantities is
+biased downwards.
+
+Use cross-validation to **choose** the model; then report its performance on a
+test set held back from the start and never touched.
+
+## Summary {#cv-summary}
+
+- A single validation split gives a **noisy and pessimistic** estimate of test
+  error: noisy because it depends on the split, pessimistic because it trains on
+  less data than you have.
+- **LOOCV** holds out one observation at a time. Low bias, no randomness, and
+  for least squares available from a single fit via the leverage formula.
+- **$k$-fold CV** splits into $k$ folds and averages. Slightly more biased than
+  LOOCV, usually **less variable**, and far cheaper. $k = 5$ or $10$ is standard.
+- Cross-validation estimates test error from one data set, which is what makes
+  the rest of this book practical: it is how $\lambda$ is chosen in
+  Unit \@ref(regularization) and how trees are pruned in Unit \@ref(trees).
+- Any step using the outcome must sit **inside** the loop, and the data used to
+  choose a model should not be the data used to report its performance.
+
+## Practice problems {#cv-practice}
+
+::: {.yourturn}
+Work each one before opening the solution. The
+[question bank](#cv-question-bank) that follows has no answers.
+:::
+
+### Numerical problems {-}
+
+**14.1** A data set has 100 observations. State how many models are fitted, and
+how many observations train each, under
+
+i. a single 70/30 validation split,
+ii. LOOCV,
+iii. 5-fold cross-validation.
+
+::: {.answer}
+**(i)** 1 model, trained on 70.
+**(ii)** 100 models, each trained on 99.
+**(iii)** 5 models, each trained on 80.
+
+The ordering of training-set sizes (70 < 80 < 99) is exactly the ordering of the
+bias of the three estimates, from most pessimistic to least.
+:::
+
+**14.2** 5-fold cross-validation gives fold MSEs of $4.1, 3.8, 5.6, 4.0, 3.5$.
+
+i. Compute the cross-validation estimate.
+ii. The third fold looks unusual. Does that invalidate the exercise?
+
+::: {.answer}
+**(i)** $(4.1 + 3.8 + 5.6 + 4.0 + 3.5)/5 = 4.2$.
+
+**(ii)** No. Fold-to-fold variation is expected, since each uses only 20% of the
+data. It is worth a look — an influential outlier may sit in that fold — but
+variation alone is not a problem. Averaging across folds is the whole point.
+:::
+
+### Concept checks {-}
+
+**14.3** Why does LOOCV give the same answer every time it is run, while 10-fold
+CV does not?
+
+::: {.answer}
+LOOCV involves no random choice: there is exactly one way to leave each
+observation out in turn. $k$-fold CV randomly partitions the data into folds, so
+a different partition gives a slightly different answer. Set a seed, or average
+over several repetitions.
+:::
+
+**14.4** A researcher standardises all predictors using the mean and standard
+deviation of the **full** data set, then runs 10-fold CV. What is wrong?
+
+::: {.answer}
+The standardisation used information from every observation, including those
+held out in each fold, so the held-out data was not genuinely unseen. The leak
+is small for simple scaling but the principle is exactly the one that makes
+predictor screening catastrophic. Scaling should be computed on each training
+fold and applied to the corresponding validation fold.
+:::
+
+**14.5** Why is $k$-fold CV often *preferred* to LOOCV rather than merely
+tolerated as a cheaper approximation?
+
+::: {.answer}
+Because LOOCV's $n$ training sets are nearly identical, so its $n$ error
+estimates are highly correlated and averaging them removes little variance.
+$k$-fold's training sets overlap less, so the average is more stable. The small
+rise in bias is usually a good trade.
+:::
+
+### R exercises {-}
+
+**14.6** Run 10-fold CV on the car data with five different seeds. How much does
+the estimate move, and how does that compare with the ten validation splits?
+
+**14.7** Verify the leverage shortcut on `housing-prices.csv`: compute LOOCV by
+loop and by formula for a cubic fit, and confirm they agree.
+
+**14.8** Simulate 200 observations where $y$ is pure noise and unrelated to 300
+predictors. Screen for the 10 most correlated predictors on the full data, then
+cross-validate. What error do you get, and what should it have been?
+
+## Question bank {#cv-question-bank}
+
+### Multiple choice {-}
+
+**14.9** Compared with 10-fold CV, LOOCV typically has
+
+a. higher bias, lower variance  b. lower bias, higher variance
+c. lower bias, lower variance   d. identical properties
+
+**14.10** The leverage shortcut for LOOCV applies to
+
+a. any statistical learning method  b. least squares fits
+c. classification trees only        d. k-nearest neighbours
+
+**14.11** The validation set approach tends to **overestimate** test error
+because
+
+a. the test set is too small
+b. the model is trained on less data than is available
+c. the folds are correlated
+d. it uses the outcome variable twice
+
+### Short reasoning {-}
+
+**14.12** Explain why cross-validation estimates the test error of a *procedure*
+rather than of any one fitted model.
+
+**14.13** You must choose both the number of predictors and a tuning parameter.
+Describe a cross-validation scheme that keeps the final performance estimate
+honest.
+
+### Numerical {-}
+
+**14.14** With $n = 60$ and $k = 4$, state the size of each training and
+validation set, and how many times each observation is used for training.
+
+## Looking ahead {#cv-looking-ahead}
+
+We now have the complete toolkit: a goal (test error), an explanation of its
+shape (bias and variance), and a way to estimate it from one sample
+(cross-validation).
+
+Everything that follows is an application. Unit \@ref(classification) predicts
+categories. Unit \@ref(regularization) uses cross-validation to choose how hard
+to shrink a model's coefficients. Unit \@ref(trees) uses it to decide how far to
+grow a tree before cutting it back.

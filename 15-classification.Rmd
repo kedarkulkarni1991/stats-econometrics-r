@@ -1,0 +1,626 @@
+# Classification: Predicting a Category {#classification}
+
+```{r setup-15, include = FALSE}
+source("_common.R")
+library(ggplot2)
+```
+
+Every outcome in this book so far has been a number. A wage, a yield, a price,
+a GDP figure. We asked how much, and the answer came back on a scale.
+
+A great many questions are not like that.
+
+Will this borrower repay? Is this household poor? Did this worker find a job?
+Will this student pass? The answer is a **category**, not a quantity, and
+predicting it is called **classification**.
+
+Almost everything carries over. We still estimate a function from training
+data, we still care about test error rather than training error, and the
+bias--variance trade-off of Unit \@ref(model-accuracy) is still waiting for us.
+What changes is how we measure a mistake — and that change turns out to matter
+far more than it first appears.
+
+::: {.question}
+A model predicts unemployment correctly 88% of the time. Is it a good model?
+:::
+
+Hold on to that question. By the end of this unit you will want to know several
+other things before answering it, and the honest answer here turns out to be
+*almost certainly not*.
+
+## The data: who is unemployed two years on? {#cl-data}
+
+We use the job training data from Unit \@ref(dummy-variables), which follows
+1,130 workers. We know their age, education, marital status, earnings in 1996,
+whether they were unemployed in 1996, and whether they received a training
+programme. The outcome we want to predict is `unem98`: whether the worker was
+unemployed in 1998.
+
+```{r cl-load}
+jt <- read.csv("data/job-training.csv")
+
+dim(jt)
+table(jt$unem98)
+mean(jt$unem98)
+```
+
+So `r round(100 * mean(read.csv("data/job-training.csv")$unem98), 1)`% of the
+sample was unemployed in 1998. Write that number down. Nearly every difficulty
+in this unit flows from it.
+
+**Most workers were employed.** The thing we are trying to predict is the
+uncommon thing.
+
+We split into a training set and a test set, exactly as in Unit
+\@ref(model-accuracy). Nothing about the move from numbers to categories changes
+why we do this.
+
+```{r cl-split}
+set.seed(2026)
+idx   <- sample(nrow(jt), 0.7 * nrow(jt))
+train <- jt[idx, ]
+test  <- jt[-idx, ]
+
+c(train = nrow(train), test = nrow(test))
+sum(test$unem98)
+```
+
+## Why not just run a regression? {#cl-lpm}
+
+The obvious thing to try is the tool we already have. Code the outcome 0 and 1
+and run least squares. For a binary outcome this is the **linear probability
+model**, and it is not a silly idea — economists use it constantly, and its
+coefficients read directly as changes in probability, which is a real
+advantage.
+
+```{r cl-lpm}
+lpm <- lm(unem98 ~ age + educ + married + earn96 + unem96 + train,
+          data = train)
+
+range(fitted(lpm))
+mean(fitted(lpm) < 0)
+```
+
+And there is the problem. Some fitted values are **negative**. A negative
+probability is not a small numerical irritation; it is a statement that the
+model does not understand what it is predicting. Nothing in least squares knows
+that the outcome is bounded between 0 and 1, so nothing stops it from going
+outside.
+
+::: {.watchout}
+The linear probability model is still worth knowing, and you will see it in
+applied economics constantly. But it will happily predict probabilities below 0
+and above 1, and it has heteroskedastic errors by construction. Use robust
+standard errors when you do use it.
+:::
+
+We want a model that is built to return something between 0 and 1.
+
+## Logistic regression {#cl-logistic}
+
+Instead of modelling the outcome directly, we model the **probability** that
+the outcome is 1:
+
+$$p(X) = \Pr(Y = 1 \mid X).$$
+
+The logistic function guarantees the answer lands in $(0, 1)$ no matter what
+the predictors do:
+
+$$p(X) = \frac{e^{\beta_0 + \beta_1 X_1 + \cdots + \beta_k X_k}}
+              {1 + e^{\beta_0 + \beta_1 X_1 + \cdots + \beta_k X_k}}.$$
+
+That expression is awkward to read. Rearranging makes it far more intelligible.
+The **odds** of unemployment are
+
+$$\frac{p(X)}{1 - p(X)} = e^{\beta_0 + \beta_1 X_1 + \cdots + \beta_k X_k},$$
+
+and taking logarithms gives the **log-odds**, which is linear:
+
+$$\log\!\left(\frac{p(X)}{1 - p(X)}\right)
+  = \beta_0 + \beta_1 X_1 + \cdots + \beta_k X_k.$$
+
+::: {.keyidea}
+Logistic regression is a linear model — linear in the **log-odds**, not in the
+probability. A one-unit rise in $X_j$ adds $\beta_j$ to the log-odds, and so
+**multiplies the odds** by $e^{\beta_j}$.
+:::
+
+That last distinction does real work. The effect on the *probability* is not
+constant: it depends on where you started. Moving someone from a 2% chance of
+unemployment to 4% and from 50% to 67% are both a doubling of the odds, and
+both are what a single coefficient describes.
+
+### Fitting it {-}
+
+The coefficients are not chosen by least squares. They are chosen to make the
+data we actually observed as likely as possible — **maximum likelihood**:
+
+$$\ell(\beta) = \prod_{i\,:\,y_i = 1} p(x_i)
+                \prod_{i\,:\,y_i = 0} \bigl(1 - p(x_i)\bigr).$$
+
+In words: push the predicted probability towards 1 for the workers who were
+unemployed, and towards 0 for those who were not. There is no closed-form
+solution, so R finds the maximum numerically.
+
+```{r cl-fit}
+logit <- glm(unem98 ~ age + educ + married + earn96 + unem96 + train,
+             data = train, family = binomial)
+
+summary(logit)$coefficients
+```
+
+### Reading the output {-}
+
+The signs come first, and they are all economically sensible. Education lowers
+the chance of unemployment. Prior earnings lower it. Having been unemployed in
+1996 raises it sharply. Training lowers it.
+
+The magnitudes need care, because they live on the log-odds scale. Convert them
+to odds ratios by exponentiating:
+
+```{r cl-odds}
+round(exp(coef(logit)), 4)
+```
+
+Take two of these.
+
+An extra year of **education** multiplies the odds of unemployment by
+`r round(exp(coef(logit))["educ"], 3)` — that is, each additional year cuts the
+odds by roughly a sixth.
+
+Having been **unemployed in 1996** multiplies them by
+`r round(exp(coef(logit))["unem96"], 2)`: prior unemployment roughly triples the
+odds of being unemployed again two years later. Unemployment persists, which is one of the most robust findings in
+labour economics and is sitting right there in the coefficient.
+
+::: {.watchout}
+These are statements about **odds**, not probabilities, and they are statements
+about **association in this sample**. The negative coefficient on `train` does
+not establish that the training programme caused anything. Workers were not
+randomly assigned here, and everything in Unit \@ref(specification) about
+omitted variables applies unchanged.
+:::
+
+## From a probability to a decision {#cl-threshold}
+
+A logistic regression returns a probability. A policymaker needs a decision:
+who gets the support, who gets the loan, who gets flagged. To get from one to
+the other we need a **threshold** — predict unemployment when the estimated
+probability exceeds some cutoff.
+
+The obvious choice is 0.5. Let us see what it does.
+
+```{r cl-confusion}
+phat <- predict(logit, test, type = "response")
+pred <- ifelse(phat > 0.5, 1, 0)
+
+cm <- table(Predicted = pred, Actual = test$unem98)
+cm
+```
+
+### The confusion matrix {-}
+
+That table is a **confusion matrix**, and its four cells have names worth
+learning:
+
+- **True negatives** — predicted employed, and employed.
+- **False negatives** — predicted employed, but actually unemployed. *Missed.*
+- **False positives** — predicted unemployed, but actually employed. *False alarm.*
+- **True positives** — predicted unemployed, and unemployed. *Caught.*
+
+From these come three summaries:
+
+$$\text{Accuracy} = \frac{\text{TN} + \text{TP}}{n}, \qquad
+  \text{Sensitivity} = \frac{\text{TP}}{\text{TP} + \text{FN}}, \qquad
+  \text{Specificity} = \frac{\text{TN}}{\text{TN} + \text{FP}}.$$
+
+Sensitivity is the share of the genuinely unemployed that we caught.
+Specificity is the share of the genuinely employed that we correctly left
+alone.
+
+```{r cl-measures}
+measures <- function(cm) {
+  full <- matrix(0, 2, 2,
+                 dimnames = list(Predicted = c("0", "1"), Actual = c("0", "1")))
+  full[rownames(cm), colnames(cm)] <- cm
+  c(accuracy    = sum(diag(full)) / sum(full),
+    sensitivity = full["1", "1"] / sum(full[, "1"]),
+    specificity = full["0", "0"] / sum(full[, "0"]))
+}
+
+round(measures(cm), 4)
+```
+
+## The most important paragraph in this unit {#cl-null}
+
+An accuracy near 88% sounds like a success. It is not. Compare it with a model
+that does no work at all.
+
+The **null classifier** ignores every predictor and announces that nobody will
+ever be unemployed. How often is it right?
+
+```{r cl-null}
+1 - mean(test$unem98)
+```
+
+It is right `r round(100 * (1 - mean(test$unem98)), 1)`% of the time, because most workers are employed. Our carefully estimated
+logistic regression, with several strongly significant predictors, beats
+"assume nothing ever happens" by a couple of percentage points.
+
+Now look at the sensitivity, which was about 0.33. Of the workers who were
+actually unemployed in 1998 — the people the entire exercise exists to identify
+— the model found **one in three**. It missed two-thirds of them.
+
+::: {.keyidea}
+When one outcome is rare, a high accuracy rate can be achieved by a model that
+is useless for its purpose. **Always compare accuracy against the null
+classifier, and always look at sensitivity and specificity separately.**
+:::
+
+This is not a failure of logistic regression. The model's *probabilities* are
+informative, as we are about to see. The failure is the threshold of 0.5.
+Because unemployment is uncommon, few workers ever reach an estimated
+probability above one half, so almost nobody is ever flagged.
+
+## Moving the threshold {#cl-moving}
+
+Nothing obliges us to use 0.5. Suppose we flag any worker with more than a 30%
+estimated chance of unemployment.
+
+```{r cl-thresholds}
+thresholds <- c(0.5, 0.4, 0.3, 0.2, 0.1)
+
+results <- t(sapply(thresholds, function(t)
+  measures(table(Predicted = factor(ifelse(phat > t, 1, 0), levels = c(0, 1)),
+                 Actual    = factor(test$unem98,            levels = c(0, 1))))))
+rownames(results) <- paste("threshold", thresholds)
+
+round(results, 4)
+```
+
+Read down the sensitivity column. At 0.5 we catch a third of the unemployed. At
+0.3 we catch over three-quarters. At 0.2, nearly nine in ten.
+
+Read down the accuracy column and it *falls*. By the accuracy criterion, the
+0.5 model is the best of them. By any criterion a labour ministry would
+recognise, it is the worst: it is the one that finds almost nobody who needs
+help.
+
+```{r cl-threshold-plot, fig.cap = "Sensitivity, specificity and the overall error rate as the threshold moves. No single cutoff is best for all three.", fig.height = 4.4}
+grid <- seq(0.02, 0.9, by = 0.01)
+curve_df <- do.call(rbind, lapply(grid, function(t) {
+  m <- measures(table(Predicted = factor(ifelse(phat > t, 1, 0), levels = c(0, 1)),
+                      Actual    = factor(test$unem98,            levels = c(0, 1))))
+  data.frame(threshold = t,
+             value = c(m["sensitivity"], m["specificity"], 1 - m["accuracy"]),
+             measure = c("Sensitivity", "Specificity", "Error rate"))
+}))
+
+ggplot(curve_df, aes(threshold, value, colour = measure)) +
+  geom_vline(xintercept = 0.5, linetype = "dotted", colour = "grey50") +
+  geom_line(linewidth = 0.9) +
+  scale_colour_manual(values = c("Sensitivity" = book_palette$accent,
+                                 "Specificity" = book_palette$reject,
+                                 "Error rate"  = book_palette$ink)) +
+  labs(x = "Classification threshold", y = NULL, colour = NULL,
+       title = "Everything depends on the threshold") +
+  theme_book() +
+  theme(legend.position = "bottom")
+```
+
+::: {.keyidea}
+The threshold is **not a statistical quantity**. It is an economic one. It
+should be set from the relative cost of the two mistakes — and missing an
+unemployed worker and inconveniencing an employed one are rarely equally
+costly.
+:::
+
+## The ROC curve {#cl-roc}
+
+Since the threshold is a choice, we would like to judge the model across *all*
+thresholds at once, before committing to any of them. That is what the **ROC
+curve** does: it plots sensitivity against $1 - \text{specificity}$ as the
+threshold sweeps from 1 down to 0.
+
+```{r cl-roc, fig.cap = "ROC curve. The dashed diagonal is a classifier with no information at all.", fig.width = 5.6, fig.height = 5.2, out.width = "68%"}
+library(pROC)
+
+r <- roc(test$unem98, phat, quiet = TRUE)
+auc(r)
+
+roc_df <- data.frame(fpr = 1 - r$specificities, tpr = r$sensitivities)
+
+ggplot(roc_df, aes(fpr, tpr)) +
+  geom_abline(slope = 1, intercept = 0, linetype = "dashed", colour = "grey55") +
+  geom_line(linewidth = 0.9, colour = book_palette$accent) +
+  annotate("text", x = 0.62, y = 0.30,
+           label = paste0("AUC = ", sprintf("%.3f", as.numeric(auc(r)))),
+           size = 4.2, colour = book_palette$ink) +
+  coord_equal() +
+  labs(x = "False positive rate  (1 - specificity)",
+       y = "True positive rate  (sensitivity)",
+       title = "ROC curve for the unemployment model") +
+  theme_book()
+```
+
+A model with no information lies on the diagonal: to catch half the unemployed
+it must falsely flag half the employed. A perfect model passes through the
+top-left corner, catching everyone while flagging no one. The **area under the
+curve (AUC)** summarises the whole picture between 0.5 (useless) and 1
+(perfect).
+
+Here the AUC is about 0.90, and it has a lovely interpretation:
+
+::: {.intuition}
+Draw one worker who was unemployed and one who was not, at random. The AUC is
+the probability that the model assigns the unemployed one the higher estimated
+risk. At 0.90, it gets that ranking right nine times in ten.
+:::
+
+Stop and notice what just happened. The model that looked barely better than
+useless at a threshold of 0.5 ranks workers by risk *extremely* well. The
+information was in the probabilities the whole time. The threshold was hiding
+it.
+
+## K-nearest neighbours {#cl-knn}
+
+Logistic regression is parametric: it assumes the log-odds are linear in the
+predictors. Unit \@ref(statistical-learning) promised a non-parametric
+alternative, and here it is.
+
+**K-nearest neighbours** assumes nothing about functional form. To classify a
+new worker, find the $K$ most similar workers in the training data and hold a
+vote:
+
+$$\Pr(Y = 1 \mid X = x_0) \approx
+  \frac{1}{K} \sum_{i \in \mathcal{N}_0} I(y_i = 1),$$
+
+where $\mathcal{N}_0$ is the set of the $K$ nearest training observations.
+
+Two practical matters are not optional.
+
+::: {.watchout}
+**Scaling.** "Nearest" means distance, and distance depends on units. `earn96`
+runs into the thousands while `married` is 0 or 1, so without rescaling,
+distance is essentially earnings and every other variable is ignored. Scale the
+test set using the **training** mean and standard deviation — the test set is
+supposed to be unseen.
+:::
+
+**$K$ controls flexibility.** $K = 1$ lets a single neighbour dictate each
+prediction: a jagged boundary, low bias, high variance. Large $K$ averages over
+many: a smooth boundary, higher bias, lower variance. This is exactly the
+trade-off of Unit \@ref(model-accuracy), with $1/K$ playing the role of
+flexibility.
+
+```{r cl-knn}
+library(class)
+
+vars <- c("age", "educ", "married", "earn96", "unem96", "train")
+
+Xtr <- scale(train[, vars])
+Xte <- scale(test[, vars],
+             center = attr(Xtr, "scaled:center"),
+             scale  = attr(Xtr, "scaled:scale"))
+
+knn_out <- t(sapply(c(1, 5, 15, 50, 100, 200), function(k) {
+  set.seed(1)
+  m <- measures(table(Predicted = knn(Xtr, Xte, train$unem98, k = k),
+                      Actual    = test$unem98))
+  c(K = k, error = unname(1 - m["accuracy"]),
+    sensitivity = unname(m["sensitivity"]))
+}))
+
+round(knn_out, 4)
+```
+
+### A trap worth meeting once {-}
+
+Read the error column alone and the story is the familiar one from Unit
+\@ref(model-accuracy). $K = 1$ overfits badly. Error falls as $K$ grows, reaches
+its best value around $K = 5$, and then drifts back up — the same U-shape as the
+test MSE curve, with $1/K$ measuring flexibility.
+
+Read the sensitivity column and something alarming appears. As $K$ gets large,
+sensitivity marches to **zero**, and the error rate settles at exactly the
+proportion of unemployed workers in the test set.
+
+The classifier has stopped predicting unemployment for anyone at all. With 200
+neighbours and a 17% unemployment rate, a majority vote among the neighbours
+can essentially never favour unemployment, so everybody is declared employed.
+
+KNN has silently turned into the null classifier — and its error rate looks
+perfectly respectable, because the null classifier's error rate *is*
+respectable when one class is rare.
+
+::: {.keyidea}
+A low error rate is **necessary but nowhere near sufficient**. A model can
+achieve one by refusing to identify anybody. Always ask what the model does to
+each class separately.
+:::
+
+## The Bayes classifier: the best anyone could do {#cl-bayes}
+
+It is worth knowing the ceiling. If we somehow knew the true conditional
+probabilities, the best possible rule would be to assign each observation to
+its most likely class. That is the **Bayes classifier**, and its error rate is
+the **Bayes error rate**.
+
+It is the classification counterpart of the irreducible error $\sigma^2$ from
+Unit \@ref(model-accuracy): a floor no amount of data or cleverness can break
+through. Two workers with identical age, education and earnings history may
+genuinely differ in whether they lose their job, and nothing in the data can
+resolve that.
+
+The Bayes classifier is unattainable, since the true probabilities are exactly
+what we do not know. But it clarifies what both methods in this unit are doing:
+logistic regression estimates $\Pr(Y = 1 \mid X)$ by assuming a parametric
+form; KNN estimates it by averaging over neighbours. Different routes to the
+same destination.
+
+## Summary {#cl-summary}
+
+- Classification predicts a **category**. Training error, test error and the
+  bias--variance trade-off all carry over unchanged from
+  Unit \@ref(model-accuracy).
+- The **linear probability model** is usable but will predict probabilities
+  outside $[0, 1]$.
+- **Logistic regression** models the log-odds as linear in the predictors and
+  is fitted by maximum likelihood. Exponentiate a coefficient to read it as an
+  **odds ratio**.
+- A **confusion matrix**, not an accuracy rate, describes a classifier.
+  Sensitivity and specificity must be read separately.
+- When one class is rare, compare against the **null classifier** before
+  claiming anything. An 88% accuracy against an 85% null is not a success.
+- The **threshold** is an economic decision, not a statistical one. The **ROC
+  curve** and **AUC** describe performance across every threshold at once. A
+  model can have a poor confusion matrix at 0.5 and an excellent AUC.
+- **KNN** needs scaled predictors and a sensible $K$, and collapses to the null
+  classifier when $K$ is large and the class is rare.
+
+## Practice problems {#cl-practice}
+
+::: {.yourturn}
+Work each one before opening the solution. The
+[question bank](#cl-question-bank) that follows has no answers.
+:::
+
+### Numerical problems {-}
+
+**15.1** A credit model is applied to 1,000 applicants, of whom 80 default. The
+confusion matrix at a threshold of 0.5 is
+
+|               | Actual: repaid | Actual: default |
+|:--------------|---------------:|----------------:|
+| Predicted repaid  | 910 | 68 |
+| Predicted default |  10 | 12 |
+
+i. Compute accuracy, sensitivity and specificity.
+ii. What is the accuracy of the null classifier?
+iii. The bank loses ₹50,000 on a default and ₹2,000 of profit on a wrongly
+     refused applicant. Compute the total cost of this model's errors.
+
+::: {.answer}
+**(i)** Accuracy $= (910 + 12)/1000 = 0.922$.
+Sensitivity $= 12/80 = 0.15$.
+Specificity $= 910/920 = 0.989$.
+
+**(ii)** $920/1000 = 0.92$. The model beats doing nothing by **0.2 percentage
+points**.
+
+**(iii)** 68 missed defaults at ₹50,000 = ₹34,00,000. 10 false alarms at ₹2,000
+= ₹20,000. Total ₹34,20,000, of which 99.4% comes from the false negatives.
+The costs are wildly asymmetric, which is precisely why 0.5 is the wrong
+threshold here.
+:::
+
+**15.2** A logistic regression of loan default on the debt-to-income ratio
+gives a coefficient of $3.2$.
+
+i. By what factor do the odds of default change if the ratio rises by 0.1?
+ii. A borrower currently has a 5% chance of default. Approximately what is it
+    after a 0.1 rise?
+iii. Another has a 50% chance. What is it after the same rise?
+
+::: {.answer}
+**(i)** $e^{3.2 \times 0.1} = e^{0.32} = 1.377$. The odds rise by about 38%.
+
+**(ii)** Odds go from $0.05/0.95 = 0.0526$ to $0.0526 \times 1.377 = 0.0724$,
+so $p = 0.0724/1.0724 = 0.068$. A rise of about **1.8 percentage points**.
+
+**(iii)** Odds go from 1 to 1.377, so $p = 1.377/2.377 = 0.579$. A rise of about
+**7.9 percentage points**.
+
+Same coefficient, same change in the predictor, very different changes in
+probability. That is what "linear in the log-odds" means.
+:::
+
+### Concept checks {-}
+
+**15.3** A colleague reports that their model for a rare disease is 99%
+accurate and wants to deploy it. What two numbers do you ask for first?
+
+::: {.answer}
+The **prevalence** of the disease (equivalently, the accuracy of the null
+classifier) and the **sensitivity**. If the disease affects 1% of people, a
+model that tells everybody they are healthy is 99% accurate and detects nobody.
+:::
+
+**15.4** Explain why the model in this unit can have a mediocre confusion
+matrix at a threshold of 0.5 and an AUC of 0.90.
+
+::: {.answer}
+The AUC depends only on how the model **ranks** observations by estimated risk,
+not on where any cutoff is placed. The model ranks very well: unemployed
+workers mostly receive higher estimated probabilities than employed ones. But
+because unemployment is uncommon, few of those probabilities exceed 0.5, so at
+that cutoff almost nobody is flagged. Good ranking, badly chosen cutoff.
+:::
+
+**15.5** Why must the test data be scaled using the training mean and standard
+deviation rather than their own?
+
+::: {.answer}
+Because the test set stands in for data the model has never seen. Using its own
+mean and standard deviation leaks information from the test set into the
+fitting process, and the resulting test error no longer estimates performance
+on genuinely new data. It is the same principle that forbids choosing the model
+on the test set.
+:::
+
+### R exercises {-}
+
+**15.6** Refit the logistic model without `unem96`. What happens to the AUC, and
+what does that tell you about which predictor carries most of the information?
+
+**15.7** Compute the threshold that maximises sensitivity $+$ specificity (the
+Youden index) for the model in this unit. How does it compare with 0.5?
+
+**15.8** Fit the linear probability model and the logistic model, and plot the
+two sets of fitted values against each other. Over what range do they agree,
+and where do they diverge?
+
+## Question bank {#cl-question-bank}
+
+### Multiple choice {-}
+
+**15.9** A logistic coefficient of $-0.7$ on a dummy variable means the odds are
+
+a. 0.7 times as large  b. 0.5 times as large  c. 70% lower  d. 0.3 lower
+
+**15.10** The AUC of a classifier that guesses at random is
+
+a. 0  b. 0.5  c. 1  d. it depends on the class balance
+
+**15.11** Raising the classification threshold from 0.3 to 0.6 will generally
+
+a. raise sensitivity and lower specificity
+b. lower sensitivity and raise specificity
+c. raise both
+d. leave both unchanged
+
+### Short reasoning {-}
+
+**15.12** A ministry wants to identify households at risk of falling into
+poverty so it can offer support. Should it choose a high or a low threshold?
+Justify your answer in terms of the two kinds of error.
+
+**15.13** KNN with $K = 1$ has a training error rate of exactly zero. Explain
+why, and explain why this tells you nothing about its test error.
+
+### Numerical {-}
+
+**15.14** In a sample of 500, 50 are positive. A classifier flags 40
+observations, of which 25 are genuinely positive. Compute accuracy,
+sensitivity and specificity.
+
+## Looking ahead {#cl-looking-ahead}
+
+We now have two ways of estimating a conditional probability, one parametric
+and one not. Both took the set of predictors as given.
+
+Unit \@ref(regularization) asks a different question. When there are many
+predictors and few observations — the situation where least squares strains and
+eventually breaks — how do we decide which predictors belong in the model at
+all? The answer turns out to be an idea we have already met in another form:
+deliberately accepting a little bias to buy a large reduction in variance.
