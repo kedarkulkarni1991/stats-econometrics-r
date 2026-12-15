@@ -267,6 +267,13 @@ install.packages(c("tidyverse", "BSDA", "wooldridge", "AER",
                    "stargazer", "sandwich", "lmtest"))
 ```
 
+The statistical learning units (12 to 18) use a few more:
+
+```{r install-pkgs-ml, eval = FALSE}
+install.packages(c("glmnet", "pROC", "class",
+                   "rpart", "rpart.plot", "randomForest"))
+```
+
 No other software is required, and everything used in this book is freely
 available.
 

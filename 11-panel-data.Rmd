@@ -1580,3 +1580,14 @@ It rests on an assumption fixed effects alone cannot test: that the treated
 states, absent the policy, would have followed the same trend as the others. When
 that is plausible, panel data come closest to the controlled experiment that
 Section \@ref(sr-motivation) wished for.
+
+This also closes the first part of the book. Every unit so far has pursued a
+single goal: to learn something true about a population from a sample, and to
+say how confident we are. The estimate was the point, and a standard error was
+how we judged it.
+
+Unit \@ref(statistical-learning) begins a second part with a different goal.
+Sometimes we do not need to know $\beta$ at all — we need to know what happens
+next. Once prediction becomes the objective, almost everything about how we
+judge a model changes, starting with the discovery that a model fitting the data
+better is not evidence of anything.

@@ -1,0 +1,521 @@
+# Trees and Ensembles {#trees}
+
+```{r setup-17, include = FALSE}
+source("_common.R")
+library(ggplot2)
+```
+
+Every model so far has been an equation. We wrote down a form — linear, logistic,
+penalised — and estimated its coefficients. Even the non-parametric methods of
+Unit \@ref(classification) answered the question "which training observations
+resemble this one?"
+
+This unit does something different. It asks a **sequence of questions**.
+
+Is the student's cumulative GPA above 7.8? If so, was their admission score above
+62? If so, predict 71. The model is a flowchart, and anyone can follow it without
+knowing what a coefficient is.
+
+::: {.question}
+What do you do when the effect of one variable depends entirely on another — a
+subsidy that helps small farms and does nothing for large ones — and nobody told
+you in advance?
+:::
+
+A linear model finds that only if you think to write the interaction down. A tree
+finds it by itself.
+
+## Growing a tree {#tr-growing}
+
+We predict a student's final score from their attendance, cumulative GPA,
+admission score, classes missed and sex, using the data from
+Unit \@ref(simple-regression).
+
+```{r tr-grow}
+library(rpart)
+library(rpart.plot)
+
+students <- read.csv("data/attendance-grades.csv")
+
+set.seed(1)
+tr <- sample(nrow(students), 476)
+
+tree <- rpart(final_score ~ attendance + cum_gpa + admission_score +
+                            classes_missed + sex,
+              data = students[tr, ], method = "anova")
+```
+
+```{r tr-plot, fig.cap = "A regression tree for final score. Each box shows the predicted score and the share of students reaching it.", fig.height = 4.6}
+rpart.plot(tree, type = 2, extra = 101, fallen.leaves = TRUE,
+           box.palette = "Blues", main = "")
+```
+
+Read it from the top. Every student starts at the root, answers the question
+there, moves left for *yes* and right for *no*, and keeps going until reaching a
+terminal node — a **leaf**. The number in the leaf is the prediction: the mean
+final score of the training students who ended up in it.
+
+```{r tr-splits}
+unique(as.character(tree$frame$var[tree$frame$var != "<leaf>"]))
+```
+
+Note which variables the tree actually used, and which it ignored entirely.
+Nobody told it that cumulative GPA mattered most; it worked that out.
+
+::: {.keyidea}
+A tree partitions the predictor space into non-overlapping rectangles
+$R_1, \ldots, R_J$ and predicts the same value everywhere inside each one:
+$$\hat y_{R_j} = \frac{1}{|R_j|}\sum_{i \in R_j} y_i.$$
+It is a step function, not a smooth curve.
+:::
+
+## How the tree is built {#tr-building}
+
+The algorithm is called **recursive binary splitting**, and it is greedy: at each
+step it takes the single best split available right now, without considering
+whether a worse split now might allow a better one later.
+
+At each node, for every predictor $X_j$ and every possible cutpoint $s$, consider
+splitting into
+
+$$R_1(j,s) = \{X \mid X_j < s\}, \qquad R_2(j,s) = \{X \mid X_j \ge s\},$$
+
+and choose the $(j, s)$ minimising
+
+$$\sum_{i : x_i \in R_1}(y_i - \hat y_{R_1})^2 + \sum_{i : x_i \in R_2}(y_i - \hat y_{R_2})^2.$$
+
+Then repeat inside each new region, and keep going until some stopping rule bites
+— a minimum number of observations in a node, say.
+
+Two consequences are worth drawing out.
+
+**Interactions come free.** Once the tree has split on GPA, everything below that
+split is fitted separately on each side. The effect of admission score is
+therefore allowed to differ between high- and low-GPA students without anyone
+specifying an interaction term.
+
+**Monotone transformations do nothing.** The tree only ever asks whether $X_j < s$.
+Taking logs changes $s$ but not the ordering, so it cannot change the tree. After
+units of worrying about functional form, that is a genuine relief.
+
+## Pruning {#tr-pruning}
+
+Left alone, a tree will keep splitting until its leaves contain a handful of
+students each. Training error will be excellent and test error poor — the
+overfitting of Unit \@ref(model-accuracy), in a new costume.
+
+The remedy is to grow a large tree and then cut it back. **Cost-complexity
+pruning** minimises
+
+$$\sum_{m=1}^{|T|}\sum_{i : x_i \in R_m}(y_i - \hat y_{R_m})^2 + \alpha|T|,$$
+
+where $|T|$ is the number of leaves and $\alpha \ge 0$ prices each one. Large
+$\alpha$ buys a smaller tree.
+
+And how do we choose $\alpha$? By cross-validation — Unit \@ref(cross-validation),
+doing exactly the job it was built for. `rpart` has already done it:
+
+```{r tr-cptable}
+printcp(tree)
+```
+
+The column to read is `xerror`: the cross-validated error, relative to a tree with
+no splits. `rel error` is the training error and falls with every split, which by
+now you should distrust on sight.
+
+```{r tr-prune}
+best_cp <- tree$cptable[which.min(tree$cptable[, "xerror"]), "CP"]
+pruned  <- prune(tree, cp = best_cp)
+
+c(leaves_before = sum(tree$frame$var == "<leaf>"),
+  leaves_after  = sum(pruned$frame$var == "<leaf>"))
+```
+
+::: {.watchout}
+`xerror` is itself estimated with error, and `rpart` reports its standard error in
+`xstd`. Many analysts therefore apply the **one-standard-error rule** from
+Unit \@ref(regularization): take the smallest tree whose `xerror` is within one
+`xstd` of the minimum, rather than the exact minimiser.
+:::
+
+## An honest comparison {#tr-honest}
+
+So is the tree any good? Compare it with the linear model from
+Unit \@ref(multiple-regression) on the same split.
+
+```{r tr-compare}
+test_mse <- function(m) {
+  mean((students$final_score[-tr] - predict(m, students[-tr, ]))^2)
+}
+
+linear <- lm(final_score ~ attendance + cum_gpa + admission_score +
+                           classes_missed + sex, data = students[tr, ])
+
+round(c(linear = test_mse(linear),
+        tree   = test_mse(tree),
+        pruned = test_mse(pruned)), 3)
+```
+
+The linear model wins — and note in passing that the pruned tree does slightly
+worse here than the unpruned one.
+
+That second detail is worth a moment, because it looks like pruning failed.
+Pruning chose its size by **cross-validation on the training set**, which is the
+correct procedure; it did not get to look at this test set. Cross-validated error
+is estimated with noise, so on any single test split the pruned tree may land a
+little above or below the unpruned one. What pruning reliably buys is a smaller,
+more stable, more readable model — not a guaranteed improvement on one particular
+set of held-out students.
+
+The main result is not a disappointing one to be explained away; it is the expected
+result, and it is worth stating plainly in a textbook. Final score rises
+smoothly with GPA and admission score. A smooth relationship is exactly what a
+linear model represents efficiently and what a tree represents badly, since the
+tree must approximate a gentle slope with a staircase.
+
+::: {.keyidea}
+Trees are not a better class of model. They are a **different** one. They beat
+linear models when the truth has sharp thresholds and interactions, and they lose
+when it is smooth and additive.
+:::
+
+## When trees win {#tr-when}
+
+To show the other side honestly, we need a world whose truth we know — so we
+build one, as in Unit \@ref(model-accuracy).
+
+Suppose a fertiliser subsidy raises yield **only on small farms**, and that
+rainfall helps steadily but with an extra jump above 900 mm. Both features are
+invisible to a linear model unless someone writes them in.
+
+```{r tr-sim}
+set.seed(4)
+n <- 800
+
+small   <- rbinom(n, 1, 0.5)
+subsidy <- rbinom(n, 1, 0.5)
+rain    <- runif(n, 400, 1200)
+
+yield <- 10 + 6 * small * subsidy + 0.004 * rain +
+         ifelse(rain > 900, 4, 0) + rnorm(n, 0, 2)
+
+farms <- data.frame(yield, small, subsidy, rain)
+ftr   <- sample(n, 560)
+
+fmse <- function(m) mean((farms$yield[-ftr] - predict(m, farms[-ftr, ]))^2)
+
+round(c(
+  linear_naive   = fmse(lm(yield ~ small + subsidy + rain, data = farms[ftr, ])),
+  tree           = fmse(rpart(yield ~ small + subsidy + rain,
+                              data = farms[ftr, ], method = "anova")),
+  linear_correct = fmse(lm(yield ~ small * subsidy + rain + I(rain > 900),
+                           data = farms[ftr, ]))), 3)
+```
+
+Now look at what happened. The naive linear model does badly. The tree does far
+better — and comes close to the linear model that was **handed the correct
+specification**, including the interaction and the 900 mm threshold.
+
+The tree was told none of that. It discovered both from the data.
+
+::: {.intuition}
+This is the real argument for trees. Not that they are more accurate in general —
+they often are not — but that they find structure you did not know to look for.
+In exploratory work on unfamiliar data, that is worth a great deal.
+:::
+
+## Bagging {#tr-bagging}
+
+Single trees have one glaring weakness: **variance**. Change a few observations
+and the first split may change, which changes everything beneath it. In the
+language of Unit \@ref(model-accuracy), trees sit far to the right: low bias,
+high variance.
+
+There is a classical remedy. If $Z_1, \ldots, Z_B$ are independent with variance
+$\sigma^2$, then $\mathrm{Var}(\bar Z) = \sigma^2/B$. **Averaging reduces
+variance.**
+
+We would like to average many trees fitted to many independent samples. We have
+one sample. So we fake it, using the **bootstrap**: draw $B$ samples of size $n$
+**with replacement** from our data, fit a tree to each, and average the
+predictions:
+
+$$\hat f_{\text{bag}}(x) = \frac{1}{B}\sum_{b=1}^{B}\hat f^{*b}(x).$$
+
+The trees are grown deep and never pruned. Each has low bias and high variance,
+and averaging knocks the variance down while leaving the bias roughly where it
+was.
+
+```{r tr-bagging}
+library(randomForest)
+
+set.seed(1)
+bag <- randomForest(yield ~ small + subsidy + rain, data = farms[ftr, ],
+                    ntree = 500, mtry = 3, importance = TRUE)
+
+round(c(bagging_test = fmse(bag), bagging_OOB = tail(bag$mse, 1)), 3)
+```
+
+### Out-of-bag error, free of charge {-}
+
+Here is an elegant feature. A bootstrap sample of size $n$ drawn with replacement
+leaves out about a third of the observations — roughly $1/e \approx 0.368$ of
+them. For each observation, we can average the predictions of only those trees
+that never saw it. That gives the **out-of-bag (OOB)** error.
+
+Notice above how close the OOB estimate sits to the true test error. We got a
+valid estimate of test performance **without a validation set and without
+cross-validation**, as a by-product of fitting. With many trees, OOB error is
+close to what LOOCV would have given.
+
+## Random forests {#tr-forests}
+
+Bagging has a subtle problem. If one predictor is much stronger than the rest,
+almost every bootstrapped tree will split on it first, so the trees all look
+alike. Their predictions are then highly **correlated**, and averaging correlated
+things does not help much. With correlation $\rho$ between trees,
+
+$$\mathrm{Var}(\bar T) = \rho\sigma^2 + \frac{1 - \rho}{B}\sigma^2.$$
+
+Send $B \to \infty$ and the second term vanishes, but $\rho\sigma^2$ remains. To
+gain more, we must reduce $\rho$ itself.
+
+**Random forests** do exactly that with one extra trick: at each split, consider
+only a random subset of $m$ predictors out of the $k$ available. A strong
+predictor is simply unavailable at many splits, so other predictors get used,
+and the trees stop resembling one another.
+
+Note that $m = k$ *is* bagging. Random forests are the general case.
+
+```{r tr-forest}
+forest_mse <- t(sapply(1:3, function(m) {
+  set.seed(1)
+  f <- randomForest(yield ~ small + subsidy + rain, data = farms[ftr, ],
+                    ntree = 500, mtry = m)
+  c(mtry = m, test = fmse(f), OOB = tail(f$mse, 1))
+}))
+
+round(forest_mse, 3)
+```
+
+Three things to take from that table.
+
+**`mtry` matters, and the default is not always right.** For regression `rpart`
+and `randomForest` default to $m = k/3$, which here is 1 — and with only one
+predictor available per split, the trees are crippled.
+
+**Decorrelation genuinely helps.** $m = 2$ beats $m = 3$, which is bagging. That
+is the random forest effect, visible in a single comparison.
+
+**OOB tracks test error closely at every setting.** This is why `mtry` is usually
+tuned on OOB error, with no separate validation set at all.
+
+::: {.watchout}
+With only three predictors this example is small enough to see through. In real
+applications $k$ is often in the dozens or hundreds, $m \approx \sqrt{k}$ is the
+usual starting point for classification and $k/3$ for regression, and both should
+be tuned rather than trusted.
+:::
+
+## Variable importance {#tr-importance}
+
+Averaging hundreds of trees buys accuracy and costs interpretability: there is no
+longer a diagram to read. What survives is a measure of **variable importance**.
+
+```{r tr-importance}
+set.seed(1)
+rf <- randomForest(yield ~ small + subsidy + rain, data = farms[ftr, ],
+                   ntree = 500, mtry = 2, importance = TRUE)
+
+round(importance(rf), 2)
+```
+
+Two measures are reported. `%IncMSE` records how much the prediction error rises
+when a predictor's values are randomly **shuffled**: if scrambling it barely
+hurts, it was not doing much. `IncNodePurity` totals the reduction in RSS from
+every split on that predictor.
+
+::: {.watchout}
+Variable importance is **not** a causal effect, and it is not a coefficient. It
+has no sign, no units, and no confidence interval. It says a variable was useful
+for prediction, which is the same limited claim the lasso made in
+Unit \@ref(regularization).
+:::
+
+## Boosting, briefly {#tr-boosting}
+
+Bagging builds many trees independently and averages them. **Boosting** builds
+them in sequence, each one correcting its predecessors.
+
+Start with a prediction of zero and residuals equal to $y$. Then repeat $B$
+times: fit a small tree to the **current residuals**, add a shrunken version of
+it to the model, and update the residuals.
+
+$$\hat f(x) \leftarrow \hat f(x) + \lambda\, \hat f^{b}(x), \qquad
+  r_i \leftarrow r_i - \lambda\, \hat f^{b}(x_i).$$
+
+The learning rate $\lambda$ is small, often 0.01. Each tree fixes a little of
+what is left, and the model creeps towards a good fit rather than leaping at it.
+
+The contrast is worth holding on to. Bagging reduces **variance** by averaging
+independent high-variance models. Boosting reduces **bias** by slowly
+accumulating many weak ones. Boosting often predicts better, and it overfits if
+$B$ is too large — unlike bagging, where more trees never hurt.
+
+## Summary {#tr-summary}
+
+- A **regression tree** splits the predictors into rectangles and predicts the
+  mean within each. It is a step function, and it is readable.
+- Trees are built by **recursive binary splitting**, a greedy algorithm, and get
+  interactions free. Monotone transformations of predictors change nothing.
+- Unpruned trees overfit. **Cost-complexity pruning** trades fit against size,
+  with $\alpha$ chosen by cross-validation.
+- A single tree often **loses to a linear model** on smooth, additive
+  relationships, and wins where there are thresholds and interactions it can
+  discover unaided.
+- **Bagging** averages trees over bootstrap samples to cut variance, and supplies
+  an **out-of-bag** error estimate for free.
+- **Random forests** additionally sample $m$ of $k$ predictors at each split,
+  decorrelating the trees. $m = k$ is bagging; smaller $m$ is usually better.
+- **Variable importance** replaces coefficients in an ensemble, and is a
+  statement about prediction, not causation.
+- **Boosting** fits trees sequentially to residuals, reducing bias rather than
+  variance.
+
+## Practice problems {#tr-practice}
+
+::: {.yourturn}
+Work each one before opening the solution. The
+[question bank](#tr-question-bank) that follows has no answers.
+:::
+
+### Numerical problems {-}
+
+**17.1** A node contains five students with final scores $62, 68, 71, 55, 64$.
+
+i. What does a tree predict for everyone in this node?
+ii. Compute the node's residual sum of squares.
+iii. A split separates $\{55, 62, 64\}$ from $\{68, 71\}$. Compute the total RSS
+     after the split and the reduction achieved.
+
+::: {.answer}
+**(i)** The mean, $320/5 = 64$.
+
+**(ii)** $(62-64)^2 + (68-64)^2 + (71-64)^2 + (55-64)^2 + (64-64)^2
+= 4 + 16 + 49 + 81 + 0 = 150$.
+
+**(iii)** Left mean $= 60.33$, RSS $= 28.17 + 2.78 + 13.44 = 44.67$ (to 2 dp).
+Right mean $= 69.5$, RSS $= 2.25 + 2.25 = 4.5$. Total $= 49.17$, a reduction of
+$150 - 49.17 = 100.83$.
+:::
+
+**17.2** A bootstrap sample of size $n$ is drawn with replacement.
+
+i. What is the probability a given observation is **not** chosen on one draw?
+ii. What is the probability it is left out of the whole sample?
+iii. Evaluate for large $n$, and relate it to out-of-bag error.
+
+::: {.answer}
+**(i)** $1 - 1/n$.
+
+**(ii)** $(1 - 1/n)^n$.
+
+**(iii)** $(1-1/n)^n \to e^{-1} \approx 0.368$. About 37% of observations are
+omitted from each bootstrap sample, and those are the out-of-bag observations
+used to estimate test error for that tree.
+:::
+
+### Concept checks {-}
+
+**17.3** Why does taking logs of a predictor leave a regression tree unchanged,
+when it changes a linear model substantially?
+
+::: {.answer}
+A tree only asks whether $X_j < s$. A log is monotone increasing, so it preserves
+the ordering of observations: whatever split separated them before separates them
+after, at the transformed cutpoint. A linear model, by contrast, constrains the
+*shape* of the relationship, and the log changes that shape.
+:::
+
+**17.4** Why does increasing the number of trees never cause bagging to overfit,
+while increasing the number of trees can cause boosting to overfit?
+
+::: {.answer}
+Bagging averages independently built trees, so more trees simply estimate the
+same average more precisely and the model converges. Boosting adds each tree to
+the model, fitting the residuals left by the previous ones; continue long enough
+and it begins fitting noise. $B$ is a tuning parameter for boosting and merely a
+computational choice for bagging.
+:::
+
+**17.5** A random forest reports high importance for a variable that a linear
+model finds insignificant. Give two explanations.
+
+::: {.answer}
+First, the variable may matter through an **interaction** or a non-linearity that
+the linear model, as specified, cannot represent. Second, importance is not a
+test: it carries no standard error, and a variable can rank above others while
+contributing very little in absolute terms. Check the size of the improvement,
+not just the ranking.
+:::
+
+### R exercises {-}
+
+**17.6** Grow an unpruned tree on the student data with `cp = 0`. Compare its
+training and test MSE with the pruned tree.
+
+**17.7** Fit a random forest to the student data and compare it with the linear
+model. Does the ensemble close the gap?
+
+**17.8** In the farm simulation, raise the noise standard deviation from 2 to 6
+and refit all three models. Does the tree still detect the interaction?
+
+## Question bank {#tr-question-bank}
+
+### Multiple choice {-}
+
+**17.9** Recursive binary splitting is greedy, meaning it
+
+a. always finds the globally optimal tree
+b. chooses the best split at each step without looking ahead
+c. uses all predictors at every split
+d. prunes as it grows
+
+**17.10** A random forest with $m = k$ is identical to
+
+a. a single tree  b. bagging  c. boosting  d. a linear model
+
+**17.11** Out-of-bag error is computed using
+
+a. a separate validation set
+b. for each observation, the trees that did not use it
+c. the training data in full
+d. cross-validation over the folds
+
+### Short reasoning {-}
+
+**17.12** A colleague prefers a single tree to a random forest because it can be
+shown to a policy audience. Give one argument for and one against.
+
+**17.13** Explain why averaging many trees reduces variance without much
+increasing bias, and why that makes deep unpruned trees the right base model for
+bagging.
+
+### Numerical {-}
+
+**17.14** A bagged model uses 500 trees. Approximately how many are available to
+compute the out-of-bag prediction for any given observation?
+
+## Looking ahead {#tr-looking-ahead}
+
+Every method in this book, over seventeen units, has had an outcome variable. We
+have predicted scores, wages, yields and employment status, and in every case
+success meant getting closer to a $y$ we could see.
+
+Unit \@ref(unsupervised) removes it. Given only a set of variables and no outcome
+at all, can we still find structure — variables that are secretly measuring the
+same thing, observations that fall into natural groups?
+
+We can. But without a $y$ there is no test error, and therefore no referee. That
+turns out to change the discipline of the work more than any technique in this
+unit.
