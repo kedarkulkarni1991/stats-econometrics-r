@@ -30,3 +30,5 @@ ff-squares-plot	me	turn
 ff-dags	edges	lab	nodes
 dv-lines-plot	grid	pool	pooled_fit	shown
 dv-shift-tilt	lab_st	st	xg
+pd-measerr	one_rep
+pd-mc	four_estimates	long	mc	methods	run_mc

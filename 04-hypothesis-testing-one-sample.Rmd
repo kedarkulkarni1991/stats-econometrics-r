@@ -1,6 +1,6 @@
 # Hypothesis Testing: One Sample {#one-sample}
 
-```{r setup-11, include = FALSE}
+```{r setup-04, include = FALSE}
 source("_common.R")
 library(ggplot2)
 ```
