@@ -30,3 +30,5 @@ ff-squares-plot	b	book_palette	k	prod	theme_book
 ff-dags	book_palette	x	x1	x2	y
 dv-lines-plot	book_palette	interacted	theme_book	wages
 dv-shift-tilt	book_palette	theme_book	x	y
+pd-measerr	demean	make_panel
+pd-mc	book_palette	fe_re	make_panel	theme_book
