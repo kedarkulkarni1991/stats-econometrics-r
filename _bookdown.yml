@@ -1,39 +1,11 @@
-book_filename: "stats-econometrics-r"
+book_filename: "stats-series"
 output_dir: "docs"
 delete_merged_file: true
 new_session: false
 
-# Part 1. Written in the order a student should read it: what inference is and
-# why it is hard, then the distributions that describe populations, then the
-# two theorems that let us reason from a sample to a population, then the
-# machinery that rests on them.
+# The series landing page only. Each volume is its own bookdown project in
+# vol1/ .. vol4/, rendering into docs/vol1/ .. docs/vol4/. Shared assets --
+# _common.R, _preface.Rmd, css/, data/, html/, latex/ -- live here at the root
+# so that the four volumes cannot drift apart in style or in data.
 rmd_files:
   - "index.Rmd"
-  - "01-towards-inferential-statistics.Rmd"
-  - "02-estimation.Rmd"
-  - "03-point-and-interval-estimation.Rmd"
-  - "04-hypothesis-testing-one-sample.Rmd"
-  - "05-two-sample.Rmd"
-  - "06-simple-regression.Rmd"
-  - "07-ols.Rmd"
-  - "08-multiple-regression.Rmd"
-  - "09-specification.Rmd"
-  - "10-dummy-variables.Rmd"
-  - "11-panel-data.Rmd"
-
-# Part 2. Statistical learning. The goal shifts from inference to prediction:
-# test error rather than training error, flexibility chosen rather than
-# maximised. Units 12-14 build the framework, 15-17 apply it, and 18 removes
-# the outcome variable altogether.
-  - "12-statistical-learning.Rmd"
-  - "13-model-accuracy.Rmd"
-  - "14-cross-validation.Rmd"
-  - "15-classification.Rmd"
-  - "16-regularization.Rmd"
-  - "17-trees.Rmd"
-  - "18-unsupervised-learning.Rmd"
-
-language:
-  ui:
-    chapter_name: "Unit "
-    appendix_name: "Appendix "

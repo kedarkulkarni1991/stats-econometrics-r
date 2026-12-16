@@ -1,0 +1,608 @@
+# Shrinkage: Choosing Among Many Predictors {#regularization}
+
+```{r setup-16, include = FALSE}
+source("../_common.R")
+library(ggplot2)
+```
+
+The linear model has survived every criticism in this book, and it deserves to.
+It is interpretable, it is cheap, and when the truth is close to linear it is
+hard to beat. This unit does not abandon it.
+
+It asks a narrower question. Given that we want a linear model, must we fit it
+by least squares?
+
+The answer is no, and the reason is the bias--variance trade-off of Unit
+\@ref(model-accuracy). Least squares is **unbiased**, and we have already
+established that unbiasedness is not the goal — low test error is. If we accept
+a little bias in exchange for a large fall in variance, we can predict better.
+
+::: {.question}
+You have 18 possible predictors and 80 observations. Which predictors belong in
+the model?
+:::
+
+The honest answer for most of this book would have been "use judgement". This
+unit gives a procedure instead.
+
+## When least squares struggles {#rg-struggles}
+
+Recall from [Volume II, Unit 8](../vol2/multiple-regression.html) that the variance of the least
+squares estimator rises as the number of predictors $k$ grows relative to the
+sample size $n$. Three situations follow.
+
+- **$n$ much larger than $k$.** Low variance, good performance. Nothing to fix.
+- **$n$ not much larger than $k$.** High variance. The model fits the training
+  data closely and generalises poorly — overfitting, in the vocabulary of
+  Unit \@ref(model-accuracy).
+- **$k > n$.** There is **no unique least squares solution at all**. Infinitely
+  many coefficient vectors fit the training data perfectly.
+
+The third case is not exotic. A survey may record hundreds of variables on a
+few dozen districts. We return to it at the end.
+
+There is a second motivation that has nothing to do with prediction. If only a
+handful of predictors matter, a model reporting all 18 is harder to read than
+one reporting the relevant 5. Least squares never sets a coefficient to exactly
+zero, so it never simplifies anything.
+
+## A real problem: what determines an NBA salary? {#rg-nba}
+
+We use the basketball salary data from [Volume II, Unit 8](../vol2/multiple-regression.html). For each
+of 240 players we have experience, age, college years, games, minutes, position,
+points, rebounds, assists, draft position, all-star appearances, and several
+demographic variables. The outcome is log salary.
+
+```{r rg-load}
+nba  <- read.csv("../data/nba-salaries.csv")
+nba  <- nba[complete.cases(nba), ]
+
+vars <- c("exper", "age", "coll", "games", "minutes", "guard", "forward",
+          "points", "rebounds", "assists", "draft", "allstar", "avgmin",
+          "black", "children", "marr", "expersq", "agesq")
+
+c(n = nrow(nba), predictors = length(vars))
+```
+
+### A detour that is not a detour {-}
+
+The dataset also contains a `center` dummy, and we have deliberately left it
+out. Here is why:
+
+```{r rg-trap}
+unique(nba$guard + nba$forward + nba$center)
+```
+
+The three position dummies sum to exactly one for every player. That is the
+**dummy variable trap** of [Volume II, Unit 10](../vol2/dummy-variables.html): with an intercept
+already in the model, the three positions are perfectly collinear and one must
+be dropped. Keeping all three makes the model inestimable, and R silently
+reports `NA` for one of them.
+
+::: {.watchout}
+Perfect collinearity is not a nuisance to be worked around. It is the data
+telling you that two of your questions are the same question. Before adding
+shrinkage to a model, check that the model is estimable at all.
+:::
+
+With `center` as the reference category, the remaining 18 predictors are usable.
+We train on 80 players and test on the other 160 — a deliberately strained
+ratio, so that the differences between methods are visible.
+
+```{r rg-split}
+X <- as.matrix(nba[, vars])
+y <- log(nba$wage)
+
+set.seed(3)
+tr <- sample(nrow(X), 80)
+
+test_mse <- function(fitted) mean((y[-tr] - fitted)^2)
+```
+
+### Least squares, for a baseline {-}
+
+```{r rg-ols}
+ols <- lm(y[tr] ~ X[tr, ])
+ols_mse <- test_mse(cbind(1, X[-tr, ]) %*% coef(ols))
+
+round(c(train_MSE = mean(residuals(ols)^2), test_MSE = ols_mse), 4)
+```
+
+Note the gap: the error on data the model has already seen is far smaller than
+the error on data it has not. That gap is the overfitting we have been warned
+about since Unit \@ref(model-accuracy), and it is what the rest of this unit
+attacks.
+
+## Ridge regression {#rg-ridge}
+
+Least squares chooses coefficients to minimise the residual sum of squares
+
+$$\mathrm{RSS} = \sum_{i=1}^{n}\Bigl(y_i - \beta_0 - \sum_{j=1}^{k}\beta_j x_{ij}\Bigr)^2.$$
+
+**Ridge regression** minimises the same thing plus a penalty on the size of the
+coefficients:
+
+$$\mathrm{RSS} + \lambda \sum_{j=1}^{k} \beta_j^2.$$
+
+The second term is a **shrinkage penalty**. It is small when coefficients are
+near zero, so it pulls them towards zero. The **tuning parameter** $\lambda \ge 0$
+decides how hard it pulls.
+
+- $\lambda = 0$: the penalty vanishes and we are back to least squares.
+- $\lambda \to \infty$: every slope is crushed to zero, leaving only the
+  intercept.
+- In between: a whole family of models of varying flexibility.
+
+::: {.keyidea}
+$\lambda$ is a flexibility dial, exactly like the degrees of freedom of a
+smoothing spline in Unit \@ref(model-accuracy). Large $\lambda$ means a rigid,
+high-bias, low-variance model. Small $\lambda$ means a flexible, low-bias,
+high-variance one.
+:::
+
+Notice that $\beta_0$ is **not** penalised. We are shrinking the relationships
+between predictors and outcome, not the average level of the outcome.
+
+::: {.intuition}
+Why does shrinking help? A coefficient that is not allowed to move far cannot
+move far in response to noise. We give up some ability to track the true
+relationship (bias) and gain a great deal of stability (variance). When $k$ is
+large relative to $n$, that is a trade worth making.
+:::
+
+### Scaling is not optional {-}
+
+The penalty $\sum_j \beta_j^2$ adds up coefficients measured in different units.
+A variable recorded in rupees has a tiny coefficient and is barely penalised;
+the same variable in lakhs has a large one and is punished heavily. The answer
+would depend on the units, which is absurd.
+
+Ridge regression is therefore always applied to **standardised** predictors.
+`glmnet` does this automatically and reports coefficients back on the original
+scale, so you do not have to — but you do have to know that it is happening.
+
+## The lasso {#rg-lasso}
+
+Ridge has one clear weakness: it shrinks coefficients towards zero but never
+*to* zero. The final model still contains all 18 predictors, so nothing has
+been simplified.
+
+The **lasso** changes the penalty from a sum of squares to a sum of absolute
+values:
+
+$$\mathrm{RSS} + \lambda \sum_{j=1}^{k} |\beta_j|.$$
+
+This looks like a trivial change and is not. The absolute-value penalty forces
+some coefficients to be **exactly zero** once $\lambda$ is large enough. The
+lasso therefore performs **variable selection** as a by-product of fitting: it
+returns a model using only a subset of the predictors.
+
+::: {.intuition}
+Both problems can be written as "minimise RSS subject to a budget": $\sum_j
+\beta_j^2 \le s$ for ridge, $\sum_j |\beta_j| \le s$ for the lasso. In two
+dimensions the ridge budget is a **circle** and the lasso budget is a
+**diamond**. The solution sits where the RSS contours first touch the budget
+region. A circle has no corners, so contact almost never happens on an axis. A
+diamond has corners **on** the axes — and a corner means one coefficient is
+exactly zero.
+:::
+
+## Choosing $\lambda$ by cross-validation {#rg-cv}
+
+Both methods give a family of models rather than one. Choosing $\lambda$ is a
+model selection problem, and Unit \@ref(cross-validation) already gave us the
+tool.
+
+The recipe: take a grid of $\lambda$ values, compute the $k$-fold
+cross-validation error for each, and keep the best. `cv.glmnet` does all of it,
+with `alpha = 0` for ridge and `alpha = 1` for the lasso.
+
+```{r rg-fit}
+library(glmnet)
+
+set.seed(3)
+cv_ridge <- cv.glmnet(X[tr, ], y[tr], alpha = 0)
+
+set.seed(3)
+cv_lasso <- cv.glmnet(X[tr, ], y[tr], alpha = 1)
+
+ridge_mse <- test_mse(predict(cv_ridge, s = "lambda.min", newx = X[-tr, ]))
+lasso_mse <- test_mse(predict(cv_lasso, s = "lambda.min", newx = X[-tr, ]))
+
+round(c(OLS = ols_mse, ridge = ridge_mse, lasso = lasso_mse), 4)
+```
+
+```{r rg-cvplot, fig.cap = "Cross-validated MSE against the penalty, with one-standard-error bars. The dashed line is lambda.min; the dotted line is lambda.1se.", fig.height = 4.2}
+cvdf <- data.frame(loglam = log(cv_lasso$lambda), cvm = cv_lasso$cvm,
+                   lo = cv_lasso$cvlo, up = cv_lasso$cvup)
+
+ggplot(cvdf, aes(loglam, cvm)) +
+  geom_errorbar(aes(ymin = lo, ymax = up), colour = book_palette$soft,
+                width = 0.05) +
+  geom_point(colour = book_palette$accent, size = 1.6) +
+  geom_vline(xintercept = log(cv_lasso$lambda.min), linetype = "dashed") +
+  geom_vline(xintercept = log(cv_lasso$lambda.1se), linetype = "dotted") +
+  labs(x = expression(log(lambda)), y = "Cross-validated MSE",
+       title = "Choosing the penalty by cross-validation") +
+  theme_book()
+```
+
+### Two lambdas {-}
+
+`cv.glmnet` reports two values, and the difference matters.
+
+`lambda.min` is the penalty with the lowest cross-validation error.
+`lambda.1se` is the **largest** penalty whose error is still within one standard
+error of that minimum.
+
+Why prefer a worse model? Because the cross-validation curve is itself estimated
+with error. Its minimum is not precisely located, and several nearby values are
+statistically indistinguishable from it. The one-standard-error rule picks the
+**simplest** model among those we cannot tell apart — a deliberate preference
+for parsimony when the data cannot discriminate.
+
+```{r rg-lambdas}
+round(c(lambda.min = cv_lasso$lambda.min, lambda.1se = cv_lasso$lambda.1se), 4)
+```
+
+## What the lasso kept {#rg-kept}
+
+The test MSE tells us which method predicts better. The coefficients tell us
+why — and in the lasso's case, they tell us something a least squares table
+never could.
+
+```{r rg-coefs}
+lc   <- coef(cv_lasso, s = "lambda.min")
+kept <- setdiff(rownames(lc)[which(lc != 0)], "(Intercept)")
+
+length(kept)
+round(lc[kept, ], 4)
+```
+
+Of 18 predictors the lasso retained `r length(setdiff(rownames(coef(cv_lasso, s = "lambda.min"))[which(coef(cv_lasso, s = "lambda.min") != 0)], "(Intercept)"))`.
+Four of the survivors are economically unsurprising: how long a player has been
+in the league, how many minutes they play, how many points they score, and where
+they were drafted. Everything else — age, college, position, rebounds, assists,
+marital status — was set to exactly zero.
+
+The fifth survivor, `children`, should make you uncomfortable, and it is worth
+saying why. The lasso selects predictors that help it **predict**, and nothing
+more. Having children plausibly proxies for age and career stage, both of which
+are in the data in other forms; it is not a reason anyone is paid more. A
+variable surviving the lasso is evidence that it carries predictive
+information, **not** that it belongs in a causal story. Everything in [Volume II, Unit 9](../vol2/specification.html) about that distinction still applies — shrinkage is a
+prediction tool, and it will happily hand you a correlate.
+
+Compare that with ridge:
+
+```{r rg-ridge-count}
+sum(coef(cv_ridge, s = "lambda.min")[-1] != 0)
+```
+
+All 18 survive, every one shrunk a little, none dropped. That is the whole
+difference between the two methods in one number.
+
+```{r rg-paths, fig.cap = "Coefficient paths. Ridge paths approach zero without arriving; lasso paths reach zero exactly and drop out one by one.", fig.height = 4.2}
+path_df <- function(fit, label) {
+  B <- as.matrix(fit$beta)
+  do.call(rbind, lapply(seq_len(ncol(B)), function(i)
+    data.frame(loglam = log(fit$lambda[i]), coef = B[, i],
+               var = rownames(B), method = label)))
+}
+
+paths <- rbind(path_df(glmnet(X[tr, ], y[tr], alpha = 0), "Ridge"),
+               path_df(glmnet(X[tr, ], y[tr], alpha = 1), "Lasso"))
+paths$method <- factor(paths$method, levels = c("Ridge", "Lasso"))
+
+ggplot(paths, aes(loglam, coef, group = var)) +
+  geom_hline(yintercept = 0, colour = "grey70") +
+  geom_line(colour = book_palette$accent, alpha = 0.7, linewidth = 0.5) +
+  facet_wrap(~method, scales = "free_x") +
+  labs(x = expression(log(lambda)), y = "Coefficient",
+       title = "The lasso reaches zero; the ridge does not") +
+  theme_book()
+```
+
+## Does it actually find the right variables? {#rg-simulation}
+
+The NBA results are plausible, but plausibility is not proof. With real data we
+never learn whether the lasso selected the *correct* predictors, because nobody
+knows what the correct ones are.
+
+So we do what [Volume III, Chapter 1](../vol3/panel-data.html) did for fixed effects: **build a world
+where we know the truth**, and check.
+
+We simulate 300 observations on 40 correlated predictors, of which exactly five
+have non-zero coefficients. The other 35 are pure noise.
+
+```{r rg-sim}
+set.seed(7)
+n <- 300; p <- 40
+
+rho <- 0.5
+Z <- matrix(rnorm(n * p), n, p)
+Xs <- Z
+for (j in 2:p) Xs[, j] <- rho * Xs[, j - 1] + sqrt(1 - rho^2) * Z[, j]
+colnames(Xs) <- paste0("x", 1:p)
+
+beta <- rep(0, p)
+beta[c(1, 5, 10, 20, 35)] <- c(2.0, -1.5, 1.0, -0.8, 1.6)
+ys <- as.numeric(Xs %*% beta) + rnorm(n, sd = 2)
+
+strain <- sample(n, 60)
+which(beta != 0)
+```
+
+```{r rg-sim-fit}
+smse <- function(f) mean((ys[-strain] - f)^2)
+
+sols <- lm(ys[strain] ~ Xs[strain, ])
+set.seed(7); scvr <- cv.glmnet(Xs[strain, ], ys[strain], alpha = 0)
+set.seed(7); scvl <- cv.glmnet(Xs[strain, ], ys[strain], alpha = 1)
+
+round(c(OLS   = smse(cbind(1, Xs[-strain, ]) %*% coef(sols)),
+        ridge = smse(predict(scvr, s = "lambda.min", newx = Xs[-strain, ])),
+        lasso = smse(predict(scvl, s = "lambda.min", newx = Xs[-strain, ]))), 4)
+```
+
+The ordering is exactly what the theory predicts. Least squares is worst, ridge
+improves on it, and the lasso improves on both — because the truth here really
+is sparse, and sparsity is the assumption the lasso is built on.
+
+Now the question we could not ask of the NBA data. Did it find the right five?
+
+```{r rg-sim-select}
+slc  <- coef(scvl, s = "lambda.min")
+skept <- setdiff(rownames(slc)[which(slc != 0)], "(Intercept)")
+
+c(kept = length(skept),
+  true_found = sum(paste0("x", which(beta != 0)) %in% skept))
+```
+
+All five genuine predictors were found. The lasso also kept some that should
+have been dropped, which is a fair description of how it behaves in practice:
+reliable about finding the signal, somewhat generous about what it keeps
+alongside.
+
+### The clearest way to see what shrinkage does {-}
+
+Look only at the 35 predictors whose true coefficient is **zero**, and add up
+the absolute values of what each method estimated for them.
+
+```{r rg-sim-noise}
+zero_idx <- which(beta == 0)
+
+round(c(
+  OLS   = sum(abs(coef(sols)[-1][zero_idx])),
+  ridge = sum(abs(as.numeric(coef(scvr, s = "lambda.min"))[-1][zero_idx])),
+  lasso = sum(abs(as.numeric(slc)[-1][zero_idx]))), 3)
+```
+
+::: {.keyidea}
+Least squares assigns substantial total weight to predictors that do nothing at
+all — it is fitting noise. Ridge roughly halves that weight but cannot remove
+it, because it never reaches zero. The lasso removes almost all of it. That one
+comparison is this entire unit.
+:::
+
+## When there are more predictors than observations {#rg-highdim}
+
+Now the case where least squares does not merely strain but fails. Take 50
+observations and 100 predictors, of which four matter.
+
+```{r rg-highdim}
+set.seed(11)
+n2 <- 50; p2 <- 100
+X2 <- matrix(rnorm(n2 * p2), n2, p2)
+colnames(X2) <- paste0("x", 1:p2)
+b2 <- rep(0, p2); b2[1:4] <- c(2, -2, 1.5, -1.5)
+y2 <- as.numeric(X2 %*% b2) + rnorm(n2, sd = 1)
+
+ols2 <- lm(y2 ~ X2)
+
+c(not_estimable = sum(is.na(coef(ols2))),
+  R_squared     = summary(ols2)$r.squared)
+```
+
+Least squares reports an $R^2$ of **exactly 1**, and half the coefficients as
+`NA`. With more predictors than observations the model interpolates the training
+data perfectly and has no degrees of freedom left to estimate anything.
+
+::: {.watchout}
+An $R^2$ of 1 and a residual standard error of `NaN` are not results. They are a
+message that you asked for more parameters than you had observations. A model
+that fits perfectly has told you nothing.
+:::
+
+The lasso has no such difficulty.
+
+```{r rg-highdim-lasso}
+set.seed(11)
+cvl2 <- cv.glmnet(X2, y2, alpha = 1)
+l2   <- coef(cvl2, s = "lambda.min")
+k2   <- setdiff(rownames(l2)[which(l2 != 0)], "(Intercept)")
+
+c(kept = length(k2), true_found = sum(paste0("x", 1:4) %in% k2))
+```
+
+It finds all four genuine predictors. A penalty that forces coefficients to zero
+makes the problem well-posed again, because it stops asking for 100 numbers from
+50 observations and starts asking **which few of the 100 matter**.
+
+## Ridge or lasso? {#rg-which}
+
+Neither dominates, and the reason is worth understanding rather than memorising.
+
+The **lasso wins when the truth is sparse** — a few predictors matter and the
+rest genuinely do not. That was true in the simulation by construction, and the
+lasso duly won.
+
+**Ridge wins when every predictor contributes a little.** Forcing coefficients
+to zero then throws away real information. Ridge also handles groups of highly
+correlated predictors more gracefully: it spreads weight across them, whereas
+the lasso tends to pick one and discard its near-twins almost arbitrarily.
+
+You can see this in our own NBA example. Train on 80 players and the lasso wins.
+Train on only 40 and ridge wins comfortably, because with so little data the
+lasso discards predictors that were in fact carrying information.
+
+In practice the truth is unknown, so we do what this book has recommended
+throughout: fit both, and let cross-validation decide.
+
+| | **Ridge** | **Lasso** |
+|:--|:--|:--|
+| Penalty | $\lambda\sum \beta_j^2$ | $\lambda\sum \lvert\beta_j\rvert$ |
+| Coefficients | Shrunk, never zero | Shrunk, some exactly zero |
+| Variable selection | No | Yes |
+| Best when | All predictors matter a little | Few matter, rest are noise |
+| Correlated predictors | Shares weight among them | Keeps one, drops the rest |
+| $k > n$ | Estimable | Estimable, and selects |
+
+## Summary {#rg-summary}
+
+- Least squares is unbiased, and unbiasedness is not the objective. Accepting
+  bias to cut variance can lower test error substantially.
+- **Ridge** adds $\lambda\sum\beta_j^2$, shrinking coefficients towards zero but
+  never to zero. All predictors remain.
+- The **lasso** adds $\lambda\sum|\beta_j|$, which sets some coefficients exactly
+  to zero and so performs variable selection.
+- Both require standardised predictors; $\lambda$ is chosen by cross-validation.
+  `lambda.1se` buys simplicity at a cost in fit the data cannot distinguish from
+  zero.
+- In a simulation where only 5 of 40 predictors mattered, the lasso found all
+  five and nearly eliminated the weight placed on the other 35.
+- When $k > n$ least squares has no unique solution and reports $R^2 = 1$.
+  Penalised methods remain well defined, which is why they are indispensable in
+  high-dimensional work.
+- Neither ridge nor lasso dominates. Sparsity favours the lasso; diffuse effects
+  and correlated predictors favour ridge.
+
+## Practice problems {#rg-practice}
+
+::: {.yourturn}
+Work each one before opening the solution. The
+[question bank](#rg-question-bank) that follows has no answers.
+:::
+
+### Numerical problems {-}
+
+**16.1** A ridge regression is fitted with $\lambda = 0$ and again with
+$\lambda = 10^{6}$.
+
+i. What does the first return?
+ii. What does the second return?
+iii. Which has higher variance, and which has higher bias?
+
+::: {.answer}
+**(i)** Ordinary least squares — the penalty vanishes.
+
+**(ii)** All slopes essentially zero; predictions collapse to $\bar{y}$.
+
+**(iii)** The first has higher variance and lower bias. The second has
+essentially zero variance and large bias. The best $\lambda$ lies between, which
+is what cross-validation is for.
+:::
+
+**16.2** Two predictors are measured in rupees and in lakhs of rupees, and are
+otherwise identical information. Without standardisation, which is penalised
+more heavily by ridge regression, and why?
+
+::: {.answer}
+The one measured in **lakhs**. Its numerical values are 100,000 times smaller,
+so its coefficient must be 100,000 times larger to produce the same fitted
+values — and the penalty $\sum\beta_j^2$ punishes large coefficients. The answer
+would depend entirely on the units chosen, which is why predictors are always
+standardised first.
+:::
+
+### Concept checks {-}
+
+**16.3** Explain why the lasso can set a coefficient to exactly zero but ridge
+regression cannot.
+
+::: {.answer}
+The constraint regions differ. The lasso's $\sum|\beta_j| \le s$ is a diamond
+with corners lying **on** the axes; the RSS contours frequently first touch it
+at a corner, and a corner means one coefficient equals zero. The ridge's
+$\sum\beta_j^2 \le s$ is a circle, which has no corners, so contact on an axis
+is a knife-edge event that essentially never occurs.
+:::
+
+**16.4** A colleague reports a regression with 200 predictors on 150
+observations and an $R^2$ of 1.00, and is delighted. What do you tell them?
+
+::: {.answer}
+That the $R^2$ is not evidence of anything. With more predictors than
+observations the model interpolates the data exactly, and infinitely many other
+coefficient vectors would do the same. They should check how many coefficients
+came back as `NA`, and refit with a penalised method so that the problem has a
+unique solution.
+:::
+
+**16.5** Why is `lambda.1se` often preferred to `lambda.min` in applied work?
+
+::: {.answer}
+Because the cross-validation curve is estimated with error, so its exact minimum
+is not reliably located. `lambda.1se` selects the simplest model whose
+performance is statistically indistinguishable from the best, which tends to
+generalise at least as well and is easier to report and defend.
+:::
+
+### R exercises {-}
+
+**16.6** Refit the NBA models training on 40 players instead of 80. Does ridge
+or the lasso win now? Explain the reversal.
+
+**16.7** Fit the lasso at `lambda.1se` rather than `lambda.min` on the NBA data.
+How many predictors survive, and how much test MSE does the simplification cost?
+
+**16.8** In the simulation, raise the noise standard deviation from 2 to 5 and
+refit. Does the lasso still recover all five true predictors?
+
+## Question bank {#rg-question-bank}
+
+### Multiple choice {-}
+
+**16.9** As $\lambda$ increases in a ridge regression, the variance of the
+fitted model
+
+a. rises  b. falls  c. is unchanged  d. rises then falls
+
+**16.10** The lasso is preferable to ridge regression when
+
+a. all predictors have moderate effects
+b. a few predictors have large effects and the rest none
+c. the predictors are uncorrelated
+d. $n$ is much larger than $k$
+
+**16.11** Standardising predictors before ridge regression is
+
+a. optional, and affects only the intercept
+b. required, because the penalty depends on the units
+c. required, because otherwise $\lambda$ cannot be positive
+d. never done in practice
+
+### Short reasoning {-}
+
+**16.12** A researcher runs the lasso, notes which variables survive, then
+reports ordinary least squares on only those variables with conventional
+standard errors and $p$-values. What is wrong with those $p$-values?
+
+**16.13** Explain why ridge regression can have lower test error than least
+squares even though least squares is unbiased and ridge is not.
+
+### Numerical {-}
+
+**16.14** A lasso fit retains 6 of 50 predictors. State how many coefficients
+are exactly zero, and explain why the equivalent ridge fit would retain all 50.
+
+## Looking ahead {#rg-looking-ahead}
+
+Everything so far — regression, classification, shrinkage — has assumed a
+**linear** relationship, or has at least written one down and then penalised it.
+
+Unit \@ref(trees) abandons that assumption entirely. Instead of fitting an
+equation, it splits the data into groups and predicts the average within each
+one. The result is a model that handles interactions and non-linearity without
+being told they exist, and that a reader with no statistical training can
+follow.

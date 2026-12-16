@@ -1,0 +1,16 @@
+book_filename: "stats-vol1"
+output_dir: "../docs/vol1"
+delete_merged_file: true
+new_session: false
+
+# Volume 1 of four. UNDER CONSTRUCTION. Describing data before inferring from
+# it: variation, summary, probability, and the random variables that let a
+# population be written down. Ends with discrete and continuous random
+# variables, which is where Volume 2 begins.
+rmd_files:
+  - "index.Rmd"
+
+language:
+  ui:
+    chapter_name: "Chapter "
+    appendix_name: "Appendix "

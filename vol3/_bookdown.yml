@@ -1,0 +1,17 @@
+book_filename: "stats-vol3"
+output_dir: "../docs/vol3"
+delete_merged_file: true
+new_session: false
+
+# Volume 3 of four. UNDER CONSTRUCTION. Data that the classical regression
+# model cannot handle as it stands: repeated observations on the same unit,
+# observations ordered in time, and outcomes that are binary or bounded.
+rmd_files:
+  - "index.Rmd"
+  - "01-panel-data.Rmd"
+  - "02-time-series-data.Rmd"
+
+language:
+  ui:
+    chapter_name: "Chapter "
+    appendix_name: "Appendix "

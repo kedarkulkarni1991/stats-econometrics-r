@@ -1,0 +1,434 @@
+# Model Accuracy: Bias and Variance {#model-accuracy}
+
+```{r setup-13, include = FALSE}
+source("../_common.R")
+library(ggplot2)
+```
+
+[Volume IV, Chapter 1](../vol4/statistical-learning.html) left us with a picture and no explanation.
+Training error falls steadily as a model becomes more flexible. Test error falls,
+reaches a minimum, and then rises.
+
+Why should test error ever rise? More flexibility means the model *can* represent
+the truth better. How can being able to do better make you do worse?
+
+This unit answers that, and the answer is the most useful single idea in applied
+prediction. The U-shape is the sum of two quantities moving in opposite
+directions.
+
+::: {.question}
+Climate and growth: how does temperature affect GDP? Suppose the true
+relationship is curved. What happens if we fit a straight line — and what
+happens if we fit something far too flexible?
+:::
+
+## Building a world where we know the truth {#ma-dgp}
+
+With real data we never see $f$. We see noisy realisations of it, which is
+precisely why estimating it is hard, and it means we can never check whether an
+estimate is close.
+
+So we do what [Volume III, Chapter 1](../vol3/panel-data.html) did for fixed effects: construct a world in
+which the truth is known, run our methods, and compare.
+
+Let temperature be $x$ and GDP be $y$, with
+
+$$f(x) = 3 + 0.05x - 0.002(x - 18)^2 + 0.0001(x - 18)^3,$$
+
+and $y = f(x) + \varepsilon$ where $\varepsilon \sim N(0, 0.3^2)$.
+
+The shape encodes a plausible economics: moderate temperatures are favourable,
+and extremes are not.
+
+```{r ma-dgp}
+set.seed(11)
+
+true_f <- function(temp) {
+  3 + 0.05 * temp - 0.002 * (temp - 18)^2 + 0.0001 * (temp - 18)^3
+}
+
+n <- 120
+temperature <- sort(runif(n, -5, 35))
+gdp         <- true_f(temperature) + rnorm(n, sd = 0.3)
+
+temp_test <- seq(-5, 35, length.out = 1000)
+gdp_test  <- true_f(temp_test) + rnorm(1000, sd = 0.3)
+```
+
+::: {.keyidea}
+In the simulation we know $f$. In applied work we never do. Everything in this
+unit is an argument about what *would* be true if we could see the truth — which
+is why simulation is the only honest way to teach it.
+:::
+
+```{r ma-truth, fig.cap = "Observed data and the true relationship. The scatter around the curve is the irreducible error.", fig.height = 4}
+ggplot(data.frame(temperature, gdp), aes(temperature, gdp)) +
+  geom_point(colour = book_palette$accent, alpha = 0.55, size = 1.7) +
+  geom_line(data = data.frame(temperature = temp_test, gdp = true_f(temp_test)),
+            colour = book_palette$ink, linewidth = 0.9) +
+  labs(x = "Temperature (°C)", y = "GDP",
+       title = "The truth, and what we actually observe") +
+  theme_book()
+```
+
+The curve is $f$. The points are what an analyst would have. Nobody handed them
+the curve.
+
+## Flexibility, dialled {#ma-flex}
+
+To vary flexibility smoothly we use **smoothing splines**, indexed by their
+**degrees of freedom**. Low degrees of freedom give a rigid, nearly straight
+curve; high degrees of freedom give a curve that can wiggle through almost
+anything.
+
+```{r ma-fits, fig.cap = "The same data, three levels of flexibility. The true curve is in black.", fig.height = 3.8}
+fit_df <- do.call(rbind, lapply(c(3, 6, 25), function(d) {
+  f <- smooth.spline(temperature, gdp, df = d)
+  data.frame(temperature = temp_test,
+             gdp = predict(f, temp_test)$y,
+             panel = paste0("df = ", d))
+}))
+fit_df$panel <- factor(fit_df$panel, levels = paste0("df = ", c(3, 6, 25)))
+
+ggplot(fit_df, aes(temperature, gdp)) +
+  geom_point(data = data.frame(temperature, gdp,
+                               panel = factor("df = 3",
+                                              levels = levels(fit_df$panel))),
+             inherit.aes = TRUE, colour = book_palette$soft, size = 1.2,
+             alpha = 0.8) +
+  geom_line(data = data.frame(temperature = temp_test,
+                              gdp = true_f(temp_test)),
+            inherit.aes = FALSE,
+            aes(temperature, gdp), colour = book_palette$ink, linewidth = 0.7) +
+  geom_line(colour = book_palette$reject, linewidth = 0.9) +
+  facet_wrap(~panel) +
+  labs(x = "Temperature (°C)", y = "GDP",
+       title = "Too rigid, about right, far too flexible") +
+  theme_book()
+```
+
+The left panel **underfits**: too rigid to follow the curve, it is systematically
+wrong in whole regions. The right panel **overfits**: it chases individual points
+that are only where they are because of $\varepsilon$. The middle is about right.
+
+## The two errors, again {#ma-errors}
+
+Now compute both errors across the whole range of flexibility.
+
+```{r ma-curves}
+dfs <- 2:25
+
+err <- t(sapply(dfs, function(d) {
+  f <- smooth.spline(temperature, gdp, df = d)
+  c(df    = d,
+    train = mean((gdp - predict(f, temperature)$y)^2),
+    test  = mean((gdp_test - predict(f, temp_test)$y)^2))
+}))
+
+round(head(err, 4), 4)
+dfs[which.min(err[, "test"])]
+```
+
+```{r ma-curveplot, fig.cap = "Training error falls monotonically. Test error is U-shaped, and its minimum is the model we want.", fig.height = 4}
+cdf <- data.frame(df = rep(dfs, 2),
+                  mse = c(err[, "train"], err[, "test"]),
+                  which = rep(c("Training MSE", "Test MSE"), each = length(dfs)))
+
+ggplot(cdf, aes(df, mse, colour = which)) +
+  geom_hline(yintercept = 0.3^2, linetype = "dashed", colour = "grey55") +
+  annotate("text", x = 20, y = 0.3^2 * 1.14, size = 3.4, colour = "grey35",
+           label = "irreducible error") +
+  geom_line(linewidth = 0.9) +
+  scale_colour_manual(values = c("Training MSE" = book_palette$soft,
+                                 "Test MSE"     = book_palette$reject)) +
+  labs(x = "Degrees of freedom (flexibility)", y = "Mean squared error",
+       colour = NULL, title = "Why test error turns around") +
+  theme_book() +
+  theme(legend.position = "bottom")
+```
+
+Note the dashed line. Test error never falls below $\mathrm{Var}(\varepsilon) = 0.09$,
+exactly as [Volume IV, Chapter 1](../vol4/statistical-learning.html) promised. The best model gets close
+to the floor; nothing goes under it.
+
+## The decomposition {#ma-decomposition}
+
+Here is the explanation.
+
+Our estimate $\hat f$ is built from a random training sample, so $\hat f$ is
+itself random: a different sample would have produced a different curve. Two
+distinct things can therefore go wrong.
+
+### Bias {-}
+
+$$\mathrm{Bias}(\hat f(x)) = \mathbb{E}[\hat f(x)] - f(x).$$
+
+Bias is **systematic** error: how far the estimate is wrong *on average* over
+repeated samples. A straight line fitted to a curved truth is biased, and
+collecting a million observations would not fix it — it would simply pin down
+the wrong line very precisely.
+
+High bias comes from too little flexibility, and shows up as **underfitting**.
+
+### Variance {-}
+
+$$\mathrm{Var}(\hat f(x)) = \mathbb{E}\Bigl[\bigl(\hat f(x) - \mathbb{E}[\hat f(x)]\bigr)^2\Bigr].$$
+
+Variance is **instability**: how much the estimate would move if we drew a
+different sample. A very flexible curve chases the particular noise in the
+sample it was given, so a new sample moves it a great deal.
+
+High variance comes from too much flexibility, and shows up as **overfitting**.
+
+### Putting them together {-}
+
+At a point $x_0$, with $y_0 = f(x_0) + \varepsilon_0$:
+
+$$\mathbb{E}\bigl[(y_0 - \hat f(x_0))^2\bigr]
+= \underbrace{\mathrm{Bias}^2(\hat f(x_0))}_{\text{systematic}}
++ \underbrace{\mathrm{Var}(\hat f(x_0))}_{\text{instability}}
++ \underbrace{\sigma^2}_{\text{irreducible}}.$$
+
+::: {.keyidea}
+Expected test error is **squared bias plus variance plus irreducible error**.
+All three are non-negative, so test error can never fall below $\sigma^2$. More
+flexibility lowers bias and raises variance. The U-shape is those two moving
+against each other.
+:::
+
+## Watching it happen {#ma-watch}
+
+The decomposition is a statement about repeated samples, so let us take repeated
+samples: 200 fresh data sets from the same world, fitting each at every level of
+flexibility.
+
+```{r ma-sim}
+set.seed(5)
+R <- 200
+grid <- seq(0, 30, length.out = 60)
+truth <- true_f(grid)
+
+preds <- lapply(dfs, function(d) {
+  out <- matrix(NA_real_, R, length(grid))
+  for (r in 1:R) {
+    xr <- sort(runif(n, -5, 35))
+    yr <- true_f(xr) + rnorm(n, sd = 0.3)
+    out[r, ] <- predict(smooth.spline(xr, yr, df = d), grid)$y
+  }
+  out
+})
+
+bv <- t(sapply(seq_along(dfs), function(i) {
+  m <- colMeans(preds[[i]])
+  c(df       = dfs[i],
+    bias2    = mean((m - truth)^2),
+    variance = mean(apply(preds[[i]], 2, var)))
+}))
+bv <- data.frame(bv, total = bv[, "bias2"] + bv[, "variance"] + 0.3^2)
+
+round(bv[bv$df %in% c(2, 3, 5, 8, 15, 25), ], 4)
+```
+
+Read the two middle columns against each other. Squared bias is large when the
+model is rigid and collapses as flexibility rises. Variance is near zero when the
+model is rigid and climbs steadily as it loosens. Their sum is smallest somewhere
+in the middle.
+
+And now the check that matters. The `total` column is minimised at the same
+degrees of freedom that the held-out test set chose earlier in this unit — two
+completely different calculations, one using 1,000 fresh observations and one
+using 200 repeated samples and the true $f$, agreeing on the same model. That
+agreement is the decomposition earning its keep: the U-shape we measured is
+genuinely bias and variance, and not an artefact of one unlucky test set.
+
+```{r ma-bvplot, fig.cap = "Squared bias falls with flexibility; variance rises. Their sum, plus the irreducible error, is the test error curve.", fig.height = 4.2}
+long <- rbind(
+  data.frame(df = bv$df, value = bv$bias2,    part = "Bias²"),
+  data.frame(df = bv$df, value = bv$variance, part = "Variance"),
+  data.frame(df = bv$df, value = bv$total,    part = "Total expected error"))
+
+ggplot(long, aes(df, value, colour = part)) +
+  geom_hline(yintercept = 0.3^2, linetype = "dashed", colour = "grey60") +
+  geom_line(linewidth = 0.9) +
+  scale_colour_manual(values = c("Bias²" = book_palette$reject,
+                                 "Variance" = book_palette$accent,
+                                 "Total expected error" = book_palette$ink)) +
+  labs(x = "Degrees of freedom (flexibility)", y = NULL, colour = NULL,
+       title = "The bias–variance trade-off") +
+  theme_book() +
+  theme(legend.position = "bottom")
+```
+
+This is the whole unit in one figure. The declining curve is bias. The rising
+curve is variance. The U is their sum, and the dashed line is the floor neither
+can cross.
+
+::: {.intuition}
+A rigid model gives the **same wrong answer** whatever data you show it:
+high bias, low variance. A very flexible model gives a **different answer every
+time**: low bias, high variance. Neither is reliable, and reliability requires
+balancing them.
+:::
+
+## Using this when something goes wrong {#ma-diagnose}
+
+The practical value of the decomposition is diagnostic. When a model
+disappoints, the two failures look different and call for opposite remedies.
+
+| Symptom | Diagnosis | What helps | What does *not* |
+|:--|:--|:--|:--|
+| Training error high, test error similarly high | **High bias** (underfitting) | More flexibility, better predictors, transformations | More data |
+| Training error very low, test error much higher | **High variance** (overfitting) | Less flexibility, shrinkage (Unit \@ref(regularization)), more data | A more complex model |
+| Both near $\sigma^2$ | At the floor | Nothing — you are done | Anything |
+
+::: {.watchout}
+More data is a cure for variance, not for bias. If a straight line is fitted to a
+curved truth, a larger sample estimates that straight line more precisely and
+remains just as wrong. Knowing which problem you have prevents a great deal of
+wasted effort.
+:::
+
+## Summary {#ma-summary}
+
+- Expected test error $= \mathrm{Bias}^2 + \mathrm{Variance} + \sigma^2$.
+- **Bias** is systematic error from a model too rigid to represent the truth; it
+  causes **underfitting** and is not cured by more data.
+- **Variance** is instability from a model flexible enough to chase noise; it
+  causes **overfitting** and *is* reduced by more data.
+- Flexibility lowers bias and raises variance, which is why test error is
+  U-shaped while training error falls monotonically.
+- Test error can never fall below the irreducible error $\sigma^2$.
+- The decomposition is a diagnostic tool: compare training with test error to
+  tell which problem you have.
+
+## Practice problems {#ma-practice}
+
+::: {.yourturn}
+Work each one before opening the solution. The
+[question bank](#ma-question-bank) that follows has no answers.
+:::
+
+### Numerical problems {-}
+
+**13.1** At a point $x_0$, a model has squared bias 0.8 and variance 0.5, and
+$\sigma^2 = 0.3$.
+
+i. What is the expected test MSE?
+ii. Flexibility rises: bias² falls to 0.2 and variance rises to 1.1. Is this an
+    improvement?
+iii. What is the lowest achievable expected test MSE?
+
+::: {.answer}
+**(i)** $0.8 + 0.5 + 0.3 = 1.6$.
+
+**(ii)** No: $0.2 + 1.1 + 0.3 = 1.6$ is unchanged. Bias fell exactly as much as
+variance rose. More flexible is not automatically better.
+
+**(iii)** $0.3$, and only if both bias and variance could be driven to zero,
+which no finite sample permits.
+:::
+
+**13.2** Two models are fitted to 500 observations.
+
+| | Training MSE | Test MSE |
+|:--|--:|--:|
+| A | 4.2 | 4.6 |
+| B | 0.3 | 7.9 |
+
+Diagnose each, and say what you would try next.
+
+::: {.answer}
+**A** has high, similar errors: **high bias / underfitting**. Try a more flexible
+model, transformations or better predictors. More data will not help.
+
+**B** fits the training data almost perfectly and generalises badly: **high
+variance / overfitting**. Reduce flexibility, apply shrinkage
+(Unit \@ref(regularization)), or collect more data.
+:::
+
+### Concept checks {-}
+
+**13.3** "Collect more data" is standard advice. When is it useless?
+
+::: {.answer}
+When the problem is bias. More observations reduce variance — the estimate
+stabilises — but do nothing about a model that is structurally incapable of
+representing the truth. A linear model fitted to a quadratic relationship
+converges to the best straight line, which is still the wrong shape.
+:::
+
+**13.4** Why is a model's training error a biased estimate of its test error, and
+in which direction?
+
+::: {.answer}
+Training error is computed on the data used to choose the parameters, so the
+model has already been tuned to those particular observations, noise included.
+It therefore **understates** test error, and the gap grows with flexibility.
+:::
+
+**13.5** Can squared bias ever be negative? Can the bias itself?
+
+::: {.answer}
+Squared bias cannot be negative. The bias itself can be: it is
+$\mathbb{E}[\hat f(x)] - f(x)$, which is negative wherever the model
+systematically underestimates. Only its square enters the decomposition, so
+over- and under-estimation are penalised identically.
+:::
+
+### R exercises {-}
+
+**13.6** Change the noise standard deviation from 0.3 to 0.8 and rebuild the
+bias–variance figure. Which component changes, and where does the floor move?
+
+**13.7** Raise $n$ from 120 to 600 and recompute. Confirm that the variance curve
+falls and the bias curve does not.
+
+**13.8** Fit a straight line to the simulated data and plot its residuals against
+temperature. What does the pattern reveal about bias?
+
+## Question bank {#ma-question-bank}
+
+### Multiple choice {-}
+
+**13.9** As flexibility rises, bias and variance respectively
+
+a. rise, rise  b. fall, rise  c. rise, fall  d. fall, fall
+
+**13.10** A model with high bias and low variance will typically have
+
+a. low training error, high test error
+b. high training error, high test error
+c. low training error, low test error
+d. high training error, low test error
+
+**13.11** The irreducible error can be reduced by
+
+a. a more flexible model  b. more observations
+c. better predictors not currently in $X$  d. cross-validation
+
+### Short reasoning {-}
+
+**13.12** A colleague reports that their model achieves zero training error and
+calls it perfect. What single number do you ask for, and what do you expect?
+
+**13.13** Explain why averaging many high-variance models — the idea behind
+bagging in Unit \@ref(trees) — reduces error without much raising bias.
+
+### Numerical {-}
+
+**13.14** A model has expected test MSE of 2.5, of which irreducible error is
+0.9 and variance is 1.0. Compute the squared bias, and say whether a more
+flexible model is likely to help.
+
+## Looking ahead {#ma-looking-ahead}
+
+We now know what we want: the flexibility that minimises test error. We also
+know from [Volume IV, Chapter 1](../vol4/statistical-learning.html) that we cannot reliably measure test
+error from a single split, because the answer changes with the split.
+
+In this unit we cheated — we had 1,000 fresh test observations and the true $f$.
+Real work affords neither.
+
+Unit \@ref(cross-validation) shows how to estimate test error from one data set,
+by repeatedly holding out part of it. It is the tool that makes everything in
+the rest of this book usable in practice.

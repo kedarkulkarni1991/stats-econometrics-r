@@ -1,0 +1,26 @@
+book_filename: "stats-vol2"
+output_dir: "../docs/vol2"
+delete_merged_file: true
+new_session: false
+
+# Volume 2 of four. The sampling distribution is the hinge: once we know how a
+# statistic behaves across repeated samples, estimation, testing and regression
+# all follow from it. Ends with dummy variables, where one fitted line is
+# allowed to differ across groups.
+rmd_files:
+  - "index.Rmd"
+  - "01-towards-inferential-statistics.Rmd"
+  - "02-estimation.Rmd"
+  - "03-point-and-interval-estimation.Rmd"
+  - "04-hypothesis-testing-one-sample.Rmd"
+  - "05-two-sample.Rmd"
+  - "06-simple-regression.Rmd"
+  - "07-ols.Rmd"
+  - "08-multiple-regression.Rmd"
+  - "09-specification.Rmd"
+  - "10-dummy-variables.Rmd"
+
+language:
+  ui:
+    chapter_name: "Unit "
+    appendix_name: "Appendix "

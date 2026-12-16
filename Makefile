@@ -1,4 +1,5 @@
-# Build the book.
+# Build the series: a landing page at the root, plus four volumes in vol1/ ..
+# vol4/, each its own bookdown project rendering into docs/volN/.
 #
 # Needs R with: bookdown, rmarkdown, knitr, ggplot2, BSDA
 #
@@ -14,16 +15,28 @@ ifeq ($(shell command -v pandoc 2>/dev/null),)
   endif
 endif
 
-.PHONY: book serve data check clean
+VOLUMES := vol1 vol2 vol3 vol4
 
-## Render the book into docs/
-book:
+.PHONY: book home volumes $(VOLUMES) serve data check clean
+
+## Render the landing page and all four volumes into docs/
+book: home volumes
+
+## The landing page must be built before the volumes: it is what writes
+## docs/css/style.css, which every volume page links to as ../css/style.css.
+home:
 	Rscript -e 'bookdown::render_book("index.Rmd", "bookdown::gitbook")'
 	@touch docs/.nojekyll
 
-## Live preview that reloads as you edit
+volumes: $(VOLUMES)
+
+$(VOLUMES): home
+	cd $@ && Rscript -e 'bookdown::render_book("index.Rmd", "bookdown::gitbook")'
+
+## Live preview of one volume: make serve VOL=vol2
+VOL ?= vol2
 serve:
-	Rscript -e 'bookdown::serve_book(dir = ".", output_dir = "docs", preview = TRUE)'
+	cd $(VOL) && Rscript -e 'bookdown::serve_book(dir = ".", output_dir = "../docs/$(VOL)", preview = TRUE)'
 
 ## Rebuild data/ from data/raw/, and regenerate the simulated wage dataset
 data:
@@ -36,7 +49,8 @@ check:
 
 clean:
 	rm -rf docs _bookdown_files *_files *.knit.md *.utf8.md
+	rm -rf $(addsuffix /_bookdown_files,$(VOLUMES)) $(addsuffix /*_files,$(VOLUMES))
 
-## Render the PDF edition into docs/
+## Render one volume's PDF edition: make pdf VOL=vol2
 pdf:
-	Rscript -e 'bookdown::render_book("index.Rmd", "bookdown::pdf_book")'
+	cd $(VOL) && Rscript -e 'bookdown::render_book("index.Rmd", "bookdown::pdf_book")'

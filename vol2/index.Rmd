@@ -1,0 +1,56 @@
+---
+title: "From Chance to Decisions"
+subtitle: "Volume II · Statistics and Econometrics with R"
+author: "Kedar Kulkarni"
+date: "`r format(Sys.Date(), '%B %Y')`"
+site: bookdown::bookdown_site
+documentclass: book
+description: |
+  Volume II of four. From the Central Limit Theorem to the regression model:
+  estimation, hypothesis testing, and fitting a line to data.
+url: https://kedarkulkarni1991.github.io/stats-econometrics-r/vol2/
+github-repo: kedarkulkarni1991/stats-econometrics-r
+---
+
+# Welcome {-}
+
+```{r setup-index-vol2, include = FALSE}
+source("../_common.R")
+```
+
+This is the second of four volumes, and the one to start with if you already
+know what a random variable is. It is complete.
+
+Everything here rests on a single idea: a statistic computed from a sample is
+itself random, and it has a distribution of its own. Once the shape of that
+distribution is known — which is what the Central Limit Theorem tells us — the
+rest follows. Estimation becomes a question of which function of the sample to
+use. Hypothesis testing becomes a question of how surprising an observed value
+is. Regression becomes estimation with more than one variable in play.
+
+The volume ends with dummy variables, where a single fitted line is finally
+allowed to differ across groups — and so sets up the question
+[Volume III](../vol3/) opens with, of what to do when the data themselves have
+a structure the classical model cannot represent.
+
+## The four volumes {-}
+
+| | Volume | Covers |
+|:--|:--|:--|
+| **I** | [*Foundations of Statistics*](../vol1/) | description, probability, random variables |
+| **II** | *From Chance to Decisions* | the CLT, estimation, testing, regression |
+| **III** | [*Advanced Econometrics*](../vol3/) | panel data, time series, limited dependent variables |
+| **IV** | [*Causal Inference and Machine Learning*](../vol4/) | identification, and prediction as a goal |
+
+Volumes I, III and IV are still being written.
+
+## What this volume assumes {-}
+
+Means, variances, probability distributions, and the difference between a
+probability mass function and a probability density function. All of it is
+developed in [Volume I](../vol1/), and the most important parts are recalled in
+Unit \@ref(towards-inference) before they are used, so a reader who is rusty
+rather than unfamiliar can begin here.
+
+```{r preface-vol2, child = "../_preface.Rmd"}
+```

@@ -11,9 +11,19 @@
 # silently kept every plot in the book out of the published site.
 /_bookdown_files/
 /*_files/
+# Each volume is its own bookdown project, so each leaves the same
+# intermediates inside its own directory. The rendered figures that the site
+# actually serves live in docs/volN/, which is committed; these are the
+# working copies and are regenerated on every build.
+vol[1-4]/_bookdown_files/
+vol[1-4]/*_files/
 *.knit.md
 *.utf8.md
 *.rds
+
+# NOTE: vol[1-4]/*_cache/ is deliberately NOT ignored. The Build book workflow
+# is manual and renders every chunk from scratch otherwise, which for Volume II
+# means several hundred model fits. Committing the cache keeps that run short.
 
 # NOTE: docs/ is deliberately NOT ignored. GitHub Pages serves the book from
 # it, so the rendered output must be committed.

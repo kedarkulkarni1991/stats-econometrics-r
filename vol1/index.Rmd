@@ -1,0 +1,59 @@
+---
+title: "Foundations of Statistics"
+subtitle: "Volume I · Statistics and Econometrics with R"
+author: "Kedar Kulkarni"
+date: "`r format(Sys.Date(), '%B %Y')`"
+site: bookdown::bookdown_site
+documentclass: book
+description: |
+  Volume I of four. Describing variation, the logic of probability, and the
+  random variables that let a population be written down.
+url: https://kedarkulkarni1991.github.io/stats-econometrics-r/vol1/
+github-repo: kedarkulkarni1991/stats-econometrics-r
+---
+
+# Welcome {-}
+
+```{r setup-index-vol1, include = FALSE}
+source("../_common.R")
+```
+
+::: {.watchout}
+**This volume is under construction.** Its chapters are being written and are
+not yet available here. The three sections below describe what it will contain.
+Volume II, which begins where this one ends, is
+[complete and available now](../vol2/).
+:::
+
+This is the first of four volumes. It covers everything that comes *before*
+inference: how to describe variation in data that is in front of you, how
+probability gives that variation a language, and how a random variable turns a
+population into something that can be written down and reasoned about.
+
+The volume ends with discrete and continuous random variables and their
+distributions. That is deliberate: it is exactly the point at which
+[Volume II](../vol2/) begins, with the question of what happens when we draw a
+sample from such a distribution repeatedly.
+
+## The four volumes {-}
+
+| | Volume | Covers |
+|:--|:--|:--|
+| **I** | *Foundations of Statistics* | description, probability, random variables |
+| **II** | [*From Chance to Decisions*](../vol2/) | the CLT, estimation, testing, regression |
+| **III** | [*Advanced Econometrics*](../vol3/) | panel data, time series, limited dependent variables |
+| **IV** | [*Causal Inference and Machine Learning*](../vol4/) | identification, and prediction as a goal |
+
+## Where this volume sits {-}
+
+A reader who has never studied statistics formally should start here. A reader
+who is comfortable with means, variances, probability distributions and the
+difference between a probability mass function and a probability density
+function can begin at [Volume II](../vol2/) instead and refer back to this one
+when a term is unfamiliar.
+
+Nothing in this volume requires calculus beyond the idea of an area under a
+curve, and nothing requires prior programming experience.
+
+```{r preface-vol1, child = "../_preface.Rmd"}
+```

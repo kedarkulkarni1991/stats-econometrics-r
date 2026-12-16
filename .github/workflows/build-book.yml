@@ -2,12 +2,12 @@ name: Build book
 
 # MANUAL TRIGGER ONLY. Run it from the Actions tab when you have edited a
 # chapter on GitHub and want the site rebuilt without running `make book`
-# locally.
+# locally. It builds the landing page and all four volumes.
 #
 # It deliberately does NOT run on every push. Figures are rendered by ragg,
 # which produces different bytes on Linux than on macOS -- identical images,
 # different files. With this workflow firing automatically, every push
-# regenerated all nineteen figures and committed them, and the next local
+# regenerated every figure in the series and committed them, and the next local
 # build regenerated them right back. The result was a commit of pure churn
 # after every single change.
 #
@@ -42,9 +42,25 @@ jobs:
             any::knitr
             any::ggplot2
             any::BSDA
+            any::glmnet
+            any::pROC
+            any::class
+            any::rpart
+            any::rpart.plot
+            any::randomForest
 
-      - name: Render book
+      # The landing page first: it writes docs/css/style.css, which every volume
+      # page links to as ../css/style.css. Then each volume in turn.
+      - name: Render landing page
         run: Rscript -e 'bookdown::render_book("index.Rmd", "bookdown::gitbook")'
+
+      - name: Render volumes
+        run: |
+          for v in vol1 vol2 vol3 vol4; do
+            echo "::group::$v"
+            (cd "$v" && Rscript -e 'bookdown::render_book("index.Rmd", "bookdown::gitbook")')
+            echo "::endgroup::"
+          done
 
       - name: Commit rendered book
         run: |
