@@ -15,6 +15,8 @@ rmd_files:
   - "05-model-selection.Rmd"
   - "06-unit-roots.Rmd"
   - "07-structural-breaks.Rmd"
+  - "08-var.Rmd"
+  - "09-cointegration.Rmd"
 
 language:
   ui:

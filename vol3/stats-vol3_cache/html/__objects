@@ -1,2 +1,8 @@
 pd-measerr	one_rep
 pd-mc	four_estimates	long	mc	methods	run_mc
+st-spurious-mc	reps	spurious_once
+ur-null-distribution	df_stat	stats
+ur-power-mc	grid	reject_rate
+sb-perron-mc	adf_rejects	no_break	with_break
+var-irf-compute	irf_i	irf_u
+var-ordering-test	irf_rev	v3_rev	y_rev

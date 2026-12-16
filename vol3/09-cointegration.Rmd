@@ -1,0 +1,552 @@
+# Cointegration and Error Correction {#cointegration}
+
+```{r setup-v3-09, include = FALSE}
+source("../_common.R")
+suppressMessages({
+  library(ggplot2)
+  library(urca)
+  library(vars)
+})
+```
+
+Chapter \@ref(var) ended with a rule and a reservation. The rule: difference
+any $I(1)$ series before putting it in a VAR. The reservation: sometimes that
+throws away the most interesting thing in the data.
+
+This chapter is about when, and what to do instead.
+
+## Two series that cannot drift apart {#ec-intuition}
+
+Consider real GDP and real consumption. Each is $I(1)$ — each wanders, with no
+mean to return to. But consumption is roughly a stable share of output. It
+cannot drift to twice GDP, nor to a tenth of it. Whatever each series does
+individually, the *gap* between them stays bounded.
+
+::: {.keyidea}
+Two series are **cointegrated** if each is $I(1)$ but some linear combination
+of them is $I(0)$. Individually they wander; together they are tethered.
+
+The tether has a name — the **long-run** or **equilibrium** relationship — and
+it usually corresponds to something economic: a budget constraint, an
+arbitrage condition, a stable ratio.
+:::
+
+Differencing both series would remove the tether along with the trend. You would
+be left modelling quarter-to-quarter changes while discarding the standing
+relationship between the levels, which is generally the object of interest.
+
+```{r ec-illustration, fig.height = 4.6, fig.cap = "Two cointegrated series and the stationary combination of them. Each wanders; the gap does not."}
+set.seed(2718)
+n <- 200
+
+common <- cumsum(rnorm(n))            # the shared stochastic trend
+x <- common + rnorm(n, sd = 0.6)
+y <- 2 + 1.5 * common + rnorm(n, sd = 0.6)
+
+p1 <- ggplot(data.frame(t = rep(1:n, 2), v = c(x, y),
+                        s = rep(c("x", "y"), each = n)),
+             aes(t, v, colour = s)) +
+  geom_line(linewidth = 0.6) +
+  scale_colour_manual(values = c(x = book_palette$accent,
+                                 y = book_palette$reject)) +
+  labs(title = "Two I(1) series sharing a stochastic trend",
+       x = NULL, y = NULL, colour = NULL) +
+  theme_book() + theme(legend.position = "top")
+
+p2 <- ggplot(data.frame(t = 1:n, z = y - 1.5 * x), aes(t, z)) +
+  geom_hline(yintercept = 2, linetype = "dashed", colour = "grey50") +
+  geom_line(colour = book_palette$ink, linewidth = 0.6) +
+  labs(title = "y - 1.5x: stationary", x = "Time", y = NULL) +
+  theme_book()
+
+gridExtra::grid.arrange(p1, p2, ncol = 1)
+```
+
+The combination $y - 1.5x$ has no trend and a constant mean. That linear
+combination is the **cointegrating relationship**, and the vector of weights
+$(1, -1.5)$ is the **cointegrating vector**.
+
+## The error correction mechanism {#ec-ecm}
+
+If two series are tethered, something must pull them back when they separate.
+That something is the **error correction mechanism**, and it turns out to be
+implied by cointegration rather than an extra assumption.
+
+Write the long-run relationship as $y_t = \beta_0 + \beta_1 x_t + u_t$, where
+$u_t$ is stationary and measures the deviation from equilibrium. The error
+correction model is
+
+$$
+\Delta y_t = \alpha\, u_{t-1} + \gamma\, \Delta x_t + \varepsilon_t,
+$$
+
+with $u_{t-1} = y_{t-1} - \beta_0 - \beta_1 x_{t-1}$ — last period's
+disequilibrium.
+
+Two parameters, two time horizons:
+
+- $\gamma$ is the **short-run** response: how $y$ moves when $x$ moves this
+  period.
+- $\alpha$ is the **speed of adjustment**: what fraction of last period's gap is
+  closed this period.
+
+::: {.keyidea}
+For the mechanism to *correct*, $\alpha$ must be **negative**. If $y$ was above
+its equilibrium value last period ($u_{t-1} > 0$), then $\alpha u_{t-1} < 0$
+pushes $y$ back down.
+
+A positive and significant $\alpha$ means the system diverges, which indicates a
+misspecification — usually the wrong normalisation or no cointegration at all.
+:::
+
+The magnitude of $\alpha$ has a direct reading. With $\alpha = -0.16$, 16% of
+any gap closes each period, and the **half-life** of a deviation is
+$\ln(0.5)/\ln(1 + \alpha)$ periods.
+
+::: {.deeper}
+**Where the ECM comes from.** It is not an auxiliary model; it is an algebraic
+rearrangement. Start from an ARDL(1,1),
+
+$$
+y_t = \mu + a_1 y_{t-1} + b_0 x_t + b_1 x_{t-1} + \varepsilon_t.
+$$
+
+Subtract $y_{t-1}$ from both sides and add and subtract $b_0 x_{t-1}$ on the
+right:
+
+$$
+\Delta y_t = \mu + (a_1 - 1) y_{t-1} + b_0 \Delta x_t + (b_0 + b_1) x_{t-1}
+             + \varepsilon_t,
+$$
+
+and factor $(a_1 - 1)$ out of the level terms:
+
+$$
+\Delta y_t = b_0 \Delta x_t
+  + (a_1 - 1)\left[ y_{t-1} - \frac{\mu}{1 - a_1}
+  - \frac{b_0 + b_1}{1 - a_1} x_{t-1} \right] + \varepsilon_t.
+$$
+
+The bracket is the deviation from the long-run relationship with
+$\beta_1 = (b_0 + b_1)/(1 - a_1)$, and $\alpha = a_1 - 1$, which is negative
+exactly when $a_1 < 1$ — that is, when $y$ is not itself a unit root process
+conditional on $x$.
+
+This is the content of the **Granger representation theorem**: cointegration
+and an error correction representation are equivalent. If the series are
+cointegrated an ECM exists, and if an ECM fits they are cointegrated.
+:::
+
+## The Engle–Granger approach {#ec-engle-granger}
+
+The original method is a two-step procedure, and it is the easiest to
+understand.
+
+**Step 1.** Confirm both series are $I(1)$, then run the cointegrating
+regression $y_t = \beta_0 + \beta_1 x_t + u_t$ by OLS and keep the residuals.
+
+**Step 2.** Test the residuals for a unit root. If $\hat u_t$ is stationary, the
+series are cointegrated.
+
+**Step 3.** Estimate the ECM using $\hat u_{t-1}$ as the error correction term.
+
+::: {.watchout}
+**Step 2 does not use Dickey–Fuller critical values.** The residuals are not
+data; they are constructed by OLS, which *chose* $\beta_1$ to minimise their
+variance and therefore made them look as stationary as possible. Testing them
+with ordinary ADF critical values over-rejects substantially.
+
+The correct critical values — Engle–Granger, or MacKinnon's tables — are
+considerably more negative, around $-3.37$ at 5% for two variables with a
+constant and $n = 100$, against the ADF value of $-1.95$. The gap is large
+enough to flip most borderline conclusions, and it is a common error.
+:::
+
+A second, subtler issue: step 1 requires choosing which variable to put on the
+left. With $I(1)$ series the choice is asymptotically innocuous but matters in
+finite samples, and regressing $x$ on $y$ can give a different verdict from
+regressing $y$ on $x$. Johansen's method avoids this entirely.
+
+## The Johansen approach {#ec-johansen}
+
+Johansen's insight was to work with the VAR system directly rather than a single
+regression. Write a VAR in levels and rearrange it into differences:
+
+$$
+\Delta \mathbf{y}_t = \Pi \mathbf{y}_{t-1}
+  + \sum_{i=1}^{p-1} \Gamma_i \Delta \mathbf{y}_{t-i} + \mathbf{e}_t.
+$$
+
+Everything about cointegration is contained in the **rank of $\Pi$**. With $k$
+variables:
+
+| rank($\Pi$) | Meaning |
+|:--|:--|
+| $r = 0$ | no cointegration — $\Pi = 0$, so the VAR in differences is correct |
+| $0 < r < k$ | $r$ cointegrating relationships — estimate a VECM |
+| $r = k$ | $\Pi$ has full rank, so $\mathbf{y}_t$ was stationary in levels all along |
+
+When $0 < r < k$ we can write $\Pi = \alpha \beta'$, where $\beta$ holds the $r$
+cointegrating vectors and $\alpha$ the speeds of adjustment — the same $\alpha$
+and $\beta$ as the single-equation ECM, generalised to a system.
+
+Two tests determine $r$, both based on the eigenvalues $\hat\lambda_i$ of an
+estimated matrix:
+
+$$
+\lambda_{\text{trace}}(r) = -T \sum_{i=r+1}^{k} \ln(1 - \hat\lambda_i),
+\qquad
+\lambda_{\max}(r) = -T \ln(1 - \hat\lambda_{r+1}).
+$$
+
+The trace test asks whether there are *at most* $r$ relationships; the maximum
+eigenvalue test compares exactly $r$ against exactly $r+1$. Both proceed
+sequentially from $r = 0$ upward, stopping at the first non-rejection.
+
+::: {.watchout}
+Reading Johansen output requires care with the direction of the sequence. Start
+at $r = 0$: if the statistic **exceeds** the critical value, reject no
+cointegration and move to $r \leq 1$. Keep going until you fail to reject. The
+first row you fail to reject gives your rank.
+
+`urca` prints the rows in the opposite order from Stata — $r = 0$ appears at the
+**bottom** of the table, not the top. Reading it top-down gives the wrong rank.
+:::
+
+## GDP and consumption {#ec-gdp-cons}
+
+The first course example tests whether US real GDP and real consumption are
+cointegrated over 1960–1984.
+
+::: {.watchout}
+**A note on the data.** The original do-file deflated nominal GDP by the FRED
+series `A191RI1Q225SBEA`, which is the *percent change* in the GDP deflator, not
+its level — it ranges from $-1.6$ to $12.3$. Dividing nominal GDP by it does not
+give real GDP; the resulting series jumps from 567 to 871 to 328 across the
+first three quarters.
+
+The data here are deflated by `GDPCTPI`, the GDP chain-type price index, which
+is a level. The percent-change series is retained in the dataset as
+`deflator_growth` so the two cannot be confused.
+:::
+
+```{r ec-gdp-data, fig.height = 3.1, fig.cap = "US log real GDP and log real consumption, 1960-1984. They move together."}
+gc <- read.csv("../data/us-gdp-consumption.csv")
+gc$lgdp <- 100 * log(gc$gdp_nominal / gc$price)
+gc$lpce <- 100 * log(gc$pce_nominal / gc$price)
+gc <- gc[gc$date >= "1960-01-01" & gc$date <= "1984-10-01" & !is.na(gc$price), ]
+gc$date <- as.Date(gc$date)
+
+ggplot(gc, aes(date)) +
+  geom_line(aes(y = lgdp, colour = "100 x log real GDP"), linewidth = 0.7) +
+  geom_line(aes(y = lpce, colour = "100 x log real consumption"),
+            linewidth = 0.7) +
+  scale_colour_manual(values = c("100 x log real GDP" = book_palette$accent,
+                                 "100 x log real consumption" = book_palette$reject)) +
+  labs(x = NULL, y = NULL, colour = NULL) +
+  theme_book() + theme(legend.position = "top")
+```
+
+### Are they I(1)? {#ec-gdp-i1}
+
+```{r ec-gdp-adf}
+adf_tau <- function(x, type = "trend", lags = 1) {
+  s <- summary(ur.df(x, type = type, lags = lags))
+  c(tau = round(s@teststat[1], 3), crit_5pct = s@cval[1, "5pct"])
+}
+
+rbind(
+  `log GDP, level`  = adf_tau(gc$lgdp),
+  `log cons, level` = adf_tau(gc$lpce),
+  `log GDP, diff`   = adf_tau(diff(gc$lgdp), type = "drift"),
+  `log cons, diff`  = adf_tau(diff(gc$lpce), type = "drift")
+)
+```
+
+Neither level rejects; both differences do. Both series are $I(1)$, as the
+course notes concluded, and the precondition for cointegration analysis is met.
+
+### Engle–Granger {#ec-gdp-eg}
+
+```{r ec-gdp-eg-step1}
+eg <- lm(lgdp ~ lpce, data = gc)
+round(coef(summary(eg)), 4)
+```
+
+The long-run relationship is
+$\text{lgdp} = 61.64 + 0.968 \times \text{lpce}$. A coefficient near one on a
+log-log relationship means GDP and consumption move close to proportionally — a
+roughly constant consumption share, which is what the data should show.
+
+```{r ec-gdp-eg-step2}
+u <- resid(eg)
+s <- summary(ur.df(u, type = "none", lags = 1))
+
+c(tau = round(s@teststat[1], 3),
+  `ADF 5% (wrong here)` = s@cval[1, "5pct"],
+  `Engle-Granger 5% (approx)` = -3.37)
+```
+
+Here the warning above earns its keep. The statistic is $-2.806$. Against the
+ADF value of $-1.95$ it rejects comfortably and we would declare cointegration.
+Against the proper Engle–Granger value of roughly $-3.37$ it does **not** reject.
+
+A residual-based test with correct critical values agrees:
+
+```{r ec-gdp-po}
+po <- summary(ca.po(as.matrix(gc[, c("lgdp", "lpce")]),
+                    demean = "constant", type = "Pu"))
+c(Pu = round(po@teststat, 3), po@cval[1, ])
+```
+
+Phillips–Ouliaris gives 25.6 against a 10% critical value of 27.85: no
+cointegration.
+
+### Johansen {#ec-gdp-johansen}
+
+```{r ec-gdp-johansen}
+jo <- ca.jo(gc[, c("lgdp", "lpce")], type = "trace", ecdet = "const", K = 2)
+jt <- summary(jo)
+cbind(stat = round(jt@teststat, 2), jt@cval)
+```
+
+Read from the bottom. At $r = 0$ the statistic is 42.47 against a 5% value of
+19.96, so we reject no cointegration. At $r \leq 1$ it is 9.35 against 9.24 — a
+rejection by 0.11, which at the 1% level (12.97) is comfortably a
+non-rejection. We take $r = 1$.
+
+::: {.watchout}
+The residual-based tests say no cointegration; Johansen says one relationship.
+This is not an error in either, and it is a common situation.
+
+Johansen is the more powerful test here: it uses the whole system rather than a
+single normalised regression, and it does not force one variable to be the
+regressand. The usual recommendation is to prefer it. But the disagreement is
+itself information — it says the evidence is not overwhelming, and the right
+report states both results rather than the convenient one.
+
+Note too how marginal the $r \leq 1$ row is. Taken at face value at 5% it would
+imply $r = 2$, which would mean both series were stationary in levels — flatly
+contradicted by the ADF tests above. When a sequential procedure delivers
+something incoherent at the last step, the economics decides.
+:::
+
+### The error correction model {#ec-gdp-ecm}
+
+```{r ec-gdp-ecm}
+ecm_data <- data.frame(
+  d_gdp = diff(gc$lgdp),
+  d_pce = diff(gc$lpce),
+  ecm   = head(u, -1)        # u_{t-1}
+)
+
+ecm_fit <- lm(d_gdp ~ ecm + d_pce, data = ecm_data)
+round(coef(summary(ecm_fit)), 4)
+```
+
+Both parameters behave as the theory requires.
+
+The speed of adjustment is $\alpha = -0.160$ ($p = 0.004$): **negative**, as it
+must be for correction rather than divergence, and significant. About 16% of any
+deviation from the long-run path is eliminated each quarter.
+
+```{r ec-gdp-halflife}
+alpha <- coef(ecm_fit)[["ecm"]]
+c(alpha = round(alpha, 4),
+  half_life_quarters = round(log(0.5) / log(1 + alpha), 2))
+```
+
+The half-life is just under four quarters: a gap between GDP and consumption is
+half closed within a year.
+
+The short-run coefficient is $\gamma = 0.845$: a one-point rise in consumption
+growth this quarter raises GDP growth by 0.85 points contemporaneously.
+
+::: {.keyidea}
+This is why the ECM is worth the trouble. A VAR in differences would have given
+the short-run coefficient of 0.845 and stopped. The ECM gives the long-run
+elasticity of 0.968, the short-run response of 0.845, **and** the rate at which
+the first reasserts itself over the second. The long-run relationship is
+preserved rather than differenced away.
+:::
+
+## The quantity theory of money {#ec-qtm}
+
+The second example is a sharper test, because theory makes a point prediction.
+The quantity theory holds that $MV = PY$, so in logs
+
+$$
+\ln M + \ln V = \ln P + \ln Y
+\quad\Longrightarrow\quad
+\ln M - \ln P - \ln Y = -\ln V.
+$$
+
+If velocity $V$ is stationary, then $\ln M$, $\ln P$ and $\ln Y$ are
+cointegrated **with cointegrating vector $(1, -1, -1)$**. That is a restriction
+we can test, not merely a relationship we can estimate.
+
+```{r ec-qtm-data, fig.height = 3.1, fig.cap = "US M2, CPI and real GDP in logs, 1959-2025."}
+mp <- read.csv("../data/us-money-prices-output.csv")
+mp$date <- as.Date(mp$date)
+for (v in c("m2", "cpi", "gdp")) mp[[paste0("ln", v)]] <- log(mp[[v]])
+
+ggplot(mp, aes(date)) +
+  geom_line(aes(y = lnm2,  colour = "log M2"),  linewidth = 0.7) +
+  geom_line(aes(y = lncpi, colour = "log CPI"), linewidth = 0.7) +
+  geom_line(aes(y = lngdp, colour = "log real GDP"), linewidth = 0.7) +
+  scale_colour_manual(values = c("log M2" = book_palette$accent,
+                                 "log CPI" = book_palette$reject,
+                                 "log real GDP" = book_palette$ink)) +
+  labs(x = NULL, y = NULL, colour = NULL) +
+  theme_book() + theme(legend.position = "top")
+```
+
+```{r ec-qtm-adf}
+rbind(
+  `ln M2, level`  = adf_tau(mp$lnm2,  lags = 2),
+  `ln CPI, level` = adf_tau(mp$lncpi, lags = 2),
+  `ln GDP, level` = adf_tau(mp$lngdp, lags = 2),
+  `ln M2, diff`   = adf_tau(diff(mp$lnm2),  type = "drift", lags = 2),
+  `ln CPI, diff`  = adf_tau(diff(mp$lncpi), type = "drift", lags = 2),
+  `ln GDP, diff`  = adf_tau(diff(mp$lngdp), type = "drift", lags = 2)
+)
+```
+
+All three are $I(1)$: no level rejects, every difference does. This matches the
+course notes exactly.
+
+```{r ec-qtm-johansen}
+Y <- as.matrix(mp[, c("lnm2", "lncpi", "lngdp")])
+jq  <- ca.jo(Y, type = "trace", ecdet = "const", K = 2)
+jqs <- summary(jq)
+cbind(stat = round(jqs@teststat, 2), jqs@cval)
+```
+
+Reading from the bottom: $r = 0$ gives 72.50 against 34.91, a decisive
+rejection. $r \leq 1$ gives 6.09 against 19.96 — nowhere near rejection. So
+$r = 1$: exactly one cointegrating relationship among money, prices and output,
+which is what the quantity theory predicts.
+
+::: {.inr}
+The course notes report that `vecrank` finds one cointegrating relation at
+`lags(1)` but none at `lags(2)`, `lags(3)` or `lags(4)`. In R the rank is 1 at
+both `K = 2` and `K = 3`. Part of this is a lag-counting difference — Stata's
+`lags()` counts lags of the levels VAR, and `ca.jo`'s `K` must be at least 2 —
+and part is the treatment of the deterministic term. When a rank conclusion
+moves with the lag length, say so and report the range rather than picking the
+lag that gives the expected answer.
+:::
+
+### Testing the restriction {#ec-qtm-restriction}
+
+Now the interesting part. What *is* the estimated cointegrating vector?
+
+```{r ec-qtm-beta}
+round(cajorls(jq, r = 1)$beta, 4)
+```
+
+Normalised on M2, the relationship is
+
+$$
+\ln M2 - 1.249 \ln P - 1.547 \ln Y + 15.31 \approx I(0),
+$$
+
+against the quantity theory's $(1, -1, -1)$. The signs are right and the orders
+of magnitude are right. Are the departures significant?
+
+```{r ec-qtm-blrtest}
+H <- matrix(c(1, -1, -1, 0,
+              0,  0,  0, 1), ncol = 2)   # 4th element: the constant
+bt <- blrtest(jq, H = H, r = 1)
+
+c(LR = round(bt@teststat, 3), df = 2,
+  p_value = round(pchisq(bt@teststat, 2, lower.tail = FALSE), 4))
+```
+
+The likelihood ratio statistic is 9.03 on 2 degrees of freedom, $p = 0.010$. The
+quantity theory restriction is **rejected** at the 5% level.
+
+::: {.deeper}
+What the rejection means is worth separating from what it does not. The data
+accept that money, prices and output share **one** long-run relationship — the
+qualitative prediction survives. What they reject is the *proportionality*: the
+estimated income elasticity of money demand is about 1.55 rather than 1, so
+money grows faster than nominal income.
+
+This is a well-documented finding rather than a surprise. Over 1959–2025 US
+velocity has trended rather than fluctuating around a constant, driven by
+financial innovation, deregulation and falling transaction costs. The strict
+quantity theory requires stationary velocity; the data show a trend.
+
+```{r ec-qtm-velocity}
+velocity <- mp$lnm2 - mp$lncpi - mp$lngdp
+rbind(drift = adf_tau(velocity, type = "drift", lags = 2),
+      trend = adf_tau(velocity, type = "trend", lags = 2))
+```
+
+Log velocity is itself non-stationary, which is the same conclusion arrived at
+directly: $\ln M - \ln P - \ln Y$ does not have a constant mean, so
+$(1, -1, -1)$ is not a cointegrating vector even though some vector is.
+:::
+
+## The Stata-to-R mapping {#ec-mapping}
+
+| Stata | R (`urca`) |
+|:--|:--|
+| `vecrank y1 y2, trend(constant) max` | `ca.jo(Y, type = "trace", ecdet = "const", K = 2)` and `type = "eigen"` |
+| `vecrank ..., lags(p)` | `ca.jo(..., K = p)` — note `K` ≥ 2 |
+| `vec y1 y2, rank(1) lags(2)` | `cajorls(jo, r = 1)` |
+| `vec`, reading $\beta$ | `cajorls(jo, r = 1)$beta` |
+| `vec`, reading $\alpha$ | `jo@W[, 1]` |
+| `test` on $\beta$ after `vec` | `blrtest(jo, H = H, r = 1)` |
+| Engle–Granger by hand | `lm()` then `ur.df(resid, type = "none")` |
+| — | `ca.po()` for correct residual-based critical values |
+
+Three differences that cause trouble. `urca` prints the rank table with
+**$r = 0$ at the bottom**; Stata puts it at the top. `ca.jo`'s `K` counts levels
+lags and must be at least 2, so it does not align with `vecrank`'s `lags()`.
+And `ecdet = "const"` restricts the constant to the cointegrating relationship,
+which is Stata's `trend(constant)`; `ecdet = "none"` leaves it unrestricted.
+
+## Summary {#ec-summary}
+
+- Series are **cointegrated** when each is $I(1)$ but a linear combination is
+  $I(0)$. Differencing them destroys exactly the long-run relationship worth
+  having.
+- The **ECM**, $\Delta y_t = \alpha u_{t-1} + \gamma \Delta x_t + \varepsilon_t$,
+  holds the long run and short run together. $\alpha$ must be **negative**, and
+  the half-life of a deviation is $\ln(0.5)/\ln(1+\alpha)$.
+- The **Granger representation theorem**: cointegration and an error correction
+  representation are equivalent. The ECM is an algebraic rearrangement of an
+  ARDL, not a separate assumption.
+- **Engle–Granger** is two OLS steps, but step 2 needs **Engle–Granger critical
+  values**, roughly $-3.37$ rather than $-1.95$. Using ADF values over-rejects.
+  For GDP and consumption, $\tau = -2.806$ rejects on the wrong values and not
+  on the right ones.
+- **Johansen** works from the rank of $\Pi = \alpha\beta'$ in the system, avoids
+  choosing a regressand, and is generally more powerful. Read `urca`'s table
+  from the **bottom**.
+- GDP and consumption: one relationship with long-run elasticity 0.968,
+  short-run response 0.845, and $\alpha = -0.160$ — a half-life of just under
+  four quarters.
+- Money, prices and output: one relationship, as the quantity theory predicts,
+  but the vector $(1, -1, -1)$ is **rejected** ($LR = 9.03$, $p = 0.010$). The
+  estimated income elasticity is 1.55, and log velocity is itself
+  non-stationary.
+
+## Looking ahead {#ec-looking-ahead}
+
+This completes the time series half of Volume III. Starting from a single
+series and the question of whether its properties stay put, we have arrived at
+systems of series tied together by long-run economic relationships.
+
+What every chapter has shared is a continuous dependent variable — GDP,
+inflation, a price, a rate — on which the apparatus of least squares and
+maximum likelihood sits naturally.
+
+The remaining chapters of this volume take that away. What happens when the
+outcome is binary, so that a linear model can predict probabilities above one
+and below zero? What happens when it is a proportion confined to $[0, 1]$, like
+a budget share or a participation rate? Those questions need the linear
+probability model, logit and probit, and the fractional response models, and
+they are the subject of the chapters that follow.

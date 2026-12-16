@@ -58,7 +58,10 @@ write.csv(d[, c("t", "month", "sales")],
           file.path(OUT, "monthly-sales.csv"), row.names = FALSE)
 
 ## 6. Rice yield and monthly temperature -------------------------------------
-d <- read.csv(src("Agri_climate.csv"))
+## The source file carries a UTF-8 BOM, which read.csv turns into the column
+## name "X...year". Read it as UTF-8-BOM so the first column is "year".
+d <- read.csv(src("Agri_climate.csv"), fileEncoding = "UTF-8-BOM")
+names(d)[1] <- "year"
 write.csv(d, file.path(OUT, "agri-climate.csv"), row.names = FALSE)
 
 ## 7. Apple daily closing price ----------------------------------------------
