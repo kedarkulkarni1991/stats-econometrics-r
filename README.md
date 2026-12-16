@@ -1,11 +1,23 @@
-# From Chance to Decisions
+# Statistics and Econometrics with R
 
-*Statistics and Econometrics with R*
+*An open textbook in four volumes*
 
 Source for an open textbook used in *Introduction to Statistics and
 Programming* and *Econometric Methods* at Azim Premji University.
 
 **Read it here:** https://kedarkulkarni1991.github.io/stats-econometrics-r/
+
+| | Volume | Status |
+|:--|:--|:--|
+| **I** | Foundations of Statistics — description, probability, random variables | under construction |
+| **II** | From Chance to Decisions — the CLT, estimation, testing, regression | complete, 10 units |
+| **III** | Advanced Econometrics — panel data, time series, limited dependent variables | under construction |
+| **IV** | Causal Inference and Machine Learning | under construction |
+
+Each volume is a separate bookdown project under `vol1/` .. `vol4/`, rendering
+into `docs/vol1/` .. `docs/vol4/`. They share one stylesheet, one set of knitr
+options and one `data/` directory, all at the repository root, so that the
+volumes cannot drift apart in style or disagree about a number.
 
 Every idea is developed three times in a row — in plain words, then on paper,
 then in R on the same numbers. There is no separate "R chapter". Every result
@@ -17,35 +29,44 @@ drift away from the code.
 You need R, and these packages:
 
 ```r
-install.packages(c("bookdown", "rmarkdown", "knitr", "ggplot2", "BSDA"))
+install.packages(c("bookdown", "rmarkdown", "knitr", "ggplot2", "BSDA",
+                   "glmnet", "pROC", "class",
+                   "rpart", "rpart.plot", "randomForest"))
 ```
 
 You also need pandoc. If you have RStudio you already have it, and the
 `Makefile` finds it automatically.
 
 ```
-make book     # render into docs/
-make serve    # live preview that reloads as you edit
-make data     # rebuild data/ from data/raw/
-make check    # privacy check — run before publishing
+make book            # landing page + all four volumes, into docs/
+make vol2            # one volume only
+make serve VOL=vol2  # live preview that reloads as you edit
+make data            # rebuild data/ from data/raw/
+make check           # privacy check — run before publishing
 make clean
 ```
+
+`make book` always builds the landing page first. It is what writes
+`docs/css/style.css`, which every volume page links to as `../css/style.css`.
 
 ## Layout
 
 | Path | What it is |
 |:--|:--|
-| `index.Rmd` | Preface and book metadata |
-| `NN-*.Rmd` | One file per chapter |
-| `_bookdown.yml` | Chapter order and output directory |
-| `_output.yml` | gitbook theme settings |
+| `index.Rmd` | The series landing page |
+| `_preface.Rmd` | Front matter shared by all four volumes, included as a child document |
+| `vol1/` .. `vol4/` | One bookdown project per volume |
+| `volN/NN-*.Rmd` | One file per chapter, numbered within its volume |
+| `volN/_bookdown.yml` | That volume's chapter order and output directory |
+| `volN/_output.yml` | That volume's gitbook settings |
+| `_bookdown.yml`, `_output.yml` | The landing page's own configuration |
 | `_common.R` | Shared knitr options, plot theme, teaching helpers |
 | `css/style.css` | Callout boxes, collapsible solutions, typography |
 | `data/` | Analysis-ready datasets — see `data/README.md` |
 | `data/raw/` | The original exports, kept for provenance |
 | `R/prepare-data.R` | Turns `data/raw/` into `data/` |
 | `R/check-privacy.R` | Guards against identifying data being published |
-| `docs/` | Rendered book. **Committed on purpose** — GitHub Pages serves it |
+| `docs/` | Rendered site, landing page plus `vol1/` .. `vol4/`. **Committed on purpose** — GitHub Pages serves it |
 
 ## A note on the data
 

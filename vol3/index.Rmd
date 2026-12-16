@@ -1,0 +1,58 @@
+---
+title: "Advanced Econometrics"
+subtitle: "Volume III · Statistics and Econometrics with R"
+author: "Kedar Kulkarni"
+date: "`r format(Sys.Date(), '%B %Y')`"
+site: bookdown::bookdown_site
+documentclass: book
+description: |
+  Volume III of four. Panel data, time series, and outcomes that are binary or
+  bounded: the cases the classical regression model cannot handle as it stands.
+url: https://kedarkulkarni1991.github.io/stats-econometrics-r/vol3/
+github-repo: kedarkulkarni1991/stats-econometrics-r
+---
+
+# Welcome {-}
+
+```{r setup-index-vol3, include = FALSE}
+source("../_common.R")
+```
+
+::: {.watchout}
+**This volume is under construction.** One chapter, on panel data, is complete
+and readable below. The remaining chapters are being written.
+[Volume II](../vol2/), which this one continues from, is complete.
+:::
+
+This is the third of four volumes. [Volume II](../vol2/) developed the
+regression model under a set of assumptions that were stated plainly and then
+mostly left alone. This volume takes up the cases where those assumptions fail
+in ways that matter, and where the fix is a different estimator rather than a
+larger sample.
+
+Three such cases organise the volume. The first is data in which the same unit
+is observed more than once, so that observations within a unit are not
+independent — but where that very repetition lets us compare a unit with
+itself. The second is data ordered in time, where an observation is related to
+the one before it and the idea of a random sample needs rethinking. The third
+is an outcome that is not continuous and unbounded: a yes-or-no decision, or a
+share that must lie between zero and one, where a fitted line can predict
+values the outcome cannot take.
+
+## The four volumes {-}
+
+| | Volume | Covers |
+|:--|:--|:--|
+| **I** | [*Foundations of Statistics*](../vol1/) | description, probability, random variables |
+| **II** | [*From Chance to Decisions*](../vol2/) | the CLT, estimation, testing, regression |
+| **III** | *Advanced Econometrics* | panel data, time series, limited dependent variables |
+| **IV** | [*Causal Inference and Machine Learning*](../vol4/) | identification, and prediction as a goal |
+
+## What this volume assumes {-}
+
+All of [Volume II](../vol2/), and in particular the multiple regression model,
+the four assumptions behind ordinary least squares, and dummy variables. This
+volume does not restate them.
+
+```{r preface-vol3, child = "../_preface.Rmd"}
+```

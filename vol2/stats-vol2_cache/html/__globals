@@ -1,0 +1,32 @@
+os-power-plot	book_palette	theme_book	x
+os-power-calc	
+os-power-table	
+ts-ex-paired-power	
+ols-many-lines	book_palette	fit	students	theme_book
+ols-slope-dist	book_palette	draw_line	fit	theme_book
+ols-sd-by-n	draw_line
+ols-sd-by-spread	sd_at	students
+ols-se-byhand	fit	u_hat	x	y
+ols-formula-check	
+ols-spread-plot	book_palette	theme_book	x	y
+ols-het-shapes	book_palette	theme_book
+ols-het-see	
+ols-het-plot	book_palette	theme_book	u_w	wages
+ols-het-sim	
+ols-het-coverage	out
+ols-het-robust	fit_w	robust_se
+sr-ex-unbiased	
+sr-ex-ovb	
+mlr-fwl-plot	book_palette	r1	simple	step1	step2	students	theme_book	x	y
+mlr-f-dist	
+mlr-f-dist-plot	book_palette	df	f_stats	theme_book	x	y
+ff-cars-plot	book_palette	cars	theme_book	x	y
+ff-squares-plot	b	book_palette	k	prod	theme_book
+ff-irrelevant-sim	
+ff-r2-noise	
+ff-confounder	
+ff-mediator	n
+ff-collider	n
+ff-dags	book_palette	x	x1	x2	y
+dv-shift-tilt	book_palette	theme_book	x	y
+dv-lines-plot	book_palette	interacted	theme_book	wages

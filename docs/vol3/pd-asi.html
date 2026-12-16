@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="" xml:lang="">
+<head>
+
+  <meta charset="utf-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <title>1.9 Real data: profit and scale in Indian states | Advanced Econometrics</title>
+  <meta name="description" content="<p>Volume III of four. Panel data, time series, and outcomes that are binary or
+bounded: the cases the classical regression model cannot handle as it stands.</p>" />
+  <meta name="generator" content="bookdown 0.47 and GitBook 2.6.7" />
+
+  <meta property="og:title" content="1.9 Real data: profit and scale in Indian states | Advanced Econometrics" />
+  <meta property="og:type" content="book" />
+  
+  <meta property="og:description" content="<p>Volume III of four. Panel data, time series, and outcomes that are binary or
+bounded: the cases the classical regression model cannot handle as it stands.</p>" />
+  <meta name="github-repo" content="kedarkulkarni1991/stats-econometrics-r" />
+
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="1.9 Real data: profit and scale in Indian states | Advanced Econometrics" />
+  
+  <meta name="twitter:description" content="<p>Volume III of four. Panel data, time series, and outcomes that are binary or
+bounded: the cases the classical regression model cannot handle as it stands.</p>" />
+  
+
+<meta name="author" content="Kedar Kulkarni" />
+
+
+
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  
+  
+<link rel="prev" href="pd-mc.html"/>
+<link rel="next" href="pd-choosing.html"/>
+<script src="libs/jquery-3.6.0/jquery-3.6.0.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/fuse.js@6.4.6/dist/fuse.min.js"></script>
+<link href="libs/gitbook-2.6.7/css/style.css" rel="stylesheet" />
+<link href="libs/gitbook-2.6.7/css/plugin-table.css" rel="stylesheet" />
+<link href="libs/gitbook-2.6.7/css/plugin-bookdown.css" rel="stylesheet" />
+<link href="libs/gitbook-2.6.7/css/plugin-highlight.css" rel="stylesheet" />
+<link href="libs/gitbook-2.6.7/css/plugin-search.css" rel="stylesheet" />
+<link href="libs/gitbook-2.6.7/css/plugin-fontsettings.css" rel="stylesheet" />
+<link href="libs/gitbook-2.6.7/css/plugin-clipboard.css" rel="stylesheet" />
+
+
+
+
+
+
+
+
+<link href="libs/anchor-sections-1.1.0/anchor-sections.css" rel="stylesheet" />
+<link href="libs/anchor-sections-1.1.0/anchor-sections-hash.css" rel="stylesheet" />
+<script src="libs/anchor-sections-1.1.0/anchor-sections.js"></script>
+
+
+<style type="text/css">
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+    color: #aaaaaa;
+  }
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
+div.sourceCode
+  {  background-color: #f8f8f8; }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ef2929; } /* Alert */
+code span.an { color: #8f5902; font-weight: bold; font-style: italic; } /* Annotation */
+code span.at { color: #204a87; } /* Attribute */
+code span.bn { color: #0000cf; } /* BaseN */
+code span.cf { color: #204a87; font-weight: bold; } /* ControlFlow */
+code span.ch { color: #4e9a06; } /* Char */
+code span.cn { color: #8f5902; } /* Constant */
+code span.co { color: #8f5902; font-style: italic; } /* Comment */
+code span.cv { color: #8f5902; font-weight: bold; font-style: italic; } /* CommentVar */
+code span.do { color: #8f5902; font-weight: bold; font-style: italic; } /* Documentation */
+code span.dt { color: #204a87; } /* DataType */
+code span.dv { color: #0000cf; } /* DecVal */
+code span.er { color: #a40000; font-weight: bold; } /* Error */
+code span.ex { } /* Extension */
+code span.fl { color: #0000cf; } /* Float */
+code span.fu { color: #204a87; font-weight: bold; } /* Function */
+code span.im { } /* Import */
+code span.in { color: #8f5902; font-weight: bold; font-style: italic; } /* Information */
+code span.kw { color: #204a87; font-weight: bold; } /* Keyword */
+code span.op { color: #ce5c00; font-weight: bold; } /* Operator */
+code span.ot { color: #8f5902; } /* Other */
+code span.pp { color: #8f5902; font-style: italic; } /* Preprocessor */
+code span.sc { color: #ce5c00; font-weight: bold; } /* SpecialChar */
+code span.ss { color: #4e9a06; } /* SpecialString */
+code span.st { color: #4e9a06; } /* String */
+code span.va { color: #000000; } /* Variable */
+code span.vs { color: #4e9a06; } /* VerbatimString */
+code span.wa { color: #8f5902; font-weight: bold; font-style: italic; } /* Warning */
+</style>
+
+<style type="text/css">
+  
+  div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+</style>
+
+<link rel="stylesheet" href="../css/style.css" type="text/css" />
+</head>
+
+<body>
+
+
+
+  <div class="book without-animation with-summary font-size-2 font-family-1" data-basepath=".">
+
+    <div class="book-summary">
+      <nav role="navigation">
+
+<ul class="summary">
+<li class="toc-logo"><a href="./"><strong>Vol III. Advanced Econometrics</strong></a></li>
+<li class="toc-logo"><a href="../">&#8592; All four volumes</a></li>
+
+<li class="divider"></li>
+<li class="chapter" data-level="" data-path="index.html"><a href="index.html"><i class="fa fa-check"></i>Welcome</a>
+<ul>
+<li class="chapter" data-level="" data-path="the-four-volumes.html"><a href="the-four-volumes.html"><i class="fa fa-check"></i>The four volumes</a></li>
+<li class="chapter" data-level="" data-path="what-this-volume-assumes.html"><a href="what-this-volume-assumes.html"><i class="fa fa-check"></i>What this volume assumes</a></li>
+<li class="chapter" data-level="" data-path="preface.html"><a href="preface.html"><i class="fa fa-check"></i>Preface</a></li>
+<li class="chapter" data-level="" data-path="how-to-use-this-book.html"><a href="how-to-use-this-book.html"><i class="fa fa-check"></i>How to use this book</a>
+<ul>
+<li class="chapter" data-level="" data-path="how-to-use-this-book.html"><a href="how-to-use-this-book.html#read-the-book-in-order"><i class="fa fa-check"></i>Read the book in order</a></li>
+<li class="chapter" data-level="" data-path="how-to-use-this-book.html"><a href="how-to-use-this-book.html#work-through-the-mathematics"><i class="fa fa-check"></i>Work through the mathematics</a></li>
+<li class="chapter" data-level="" data-path="how-to-use-this-book.html"><a href="how-to-use-this-book.html#think-in-words-before-thinking-in-mathematics"><i class="fa fa-check"></i>Think in words before thinking in mathematics</a></li>
+<li class="chapter" data-level="" data-path="how-to-use-this-book.html"><a href="how-to-use-this-book.html#write-the-code-yourself"><i class="fa fa-check"></i>Write the code yourself</a></li>
+<li class="chapter" data-level="" data-path="how-to-use-this-book.html"><a href="how-to-use-this-book.html#think-before-calculating"><i class="fa fa-check"></i>Think before calculating</a></li>
+<li class="chapter" data-level="" data-path="how-to-use-this-book.html"><a href="how-to-use-this-book.html#attempt-the-exercises-first"><i class="fa fa-check"></i>Attempt the exercises first</a></li>
+<li class="chapter" data-level="" data-path="how-to-use-this-book.html"><a href="how-to-use-this-book.html#use-the-book-as-a-reference"><i class="fa fa-check"></i>Use the book as a reference</a></li>
+<li class="chapter" data-level="" data-path="how-to-use-this-book.html"><a href="how-to-use-this-book.html#learn-by-connecting-ideas"><i class="fa fa-check"></i>Learn by connecting ideas</a></li>
+</ul></li>
+<li class="chapter" data-level="" data-path="a-note-on-the-data.html"><a href="a-note-on-the-data.html"><i class="fa fa-check"></i>A note on the data</a></li>
+<li class="chapter" data-level="" data-path="what-you-need.html"><a href="what-you-need.html"><i class="fa fa-check"></i>What you need</a></li>
+<li class="chapter" data-level="" data-path="mathematical-background.html"><a href="mathematical-background.html"><i class="fa fa-check"></i>Mathematical background</a></li>
+<li class="chapter" data-level="" data-path="licence-and-citation.html"><a href="licence-and-citation.html"><i class="fa fa-check"></i>Licence and citation</a></li>
+</ul></li>
+<li class="chapter" data-level="1" data-path="panel-data.html"><a href="panel-data.html"><i class="fa fa-check"></i><b>1</b> Panel Data: Comparing a Unit with Itself</a>
+<ul>
+<li class="chapter" data-level="1.1" data-path="pd-motivation.html"><a href="pd-motivation.html"><i class="fa fa-check"></i><b>1.1</b> The same unit, observed again</a></li>
+<li class="chapter" data-level="1.2" data-path="pd-structure.html"><a href="pd-structure.html"><i class="fa fa-check"></i><b>1.2</b> What panel data look like</a>
+<ul>
+<li class="chapter" data-level="" data-path="pd-structure.html"><a href="pd-structure.html#the-model"><i class="fa fa-check"></i>The model</a></li>
+<li class="chapter" data-level="" data-path="pd-structure.html"><a href="pd-structure.html#two-sources-of-variation"><i class="fa fa-check"></i>Two sources of variation</a></li>
+</ul></li>
+<li class="chapter" data-level="1.3" data-path="pd-pooled.html"><a href="pd-pooled.html"><i class="fa fa-check"></i><b>1.3</b> Why pooling fails</a>
+<ul>
+<li class="chapter" data-level="" data-path="pd-pooled.html"><a href="pd-pooled.html#problem-1-bias"><i class="fa fa-check"></i>Problem 1: bias</a></li>
+<li class="chapter" data-level="" data-path="pd-pooled.html"><a href="pd-pooled.html#problem-2-standard-errors"><i class="fa fa-check"></i>Problem 2: standard errors</a></li>
+<li class="chapter" data-level="" data-path="pd-pooled.html"><a href="pd-pooled.html#seeing-it"><i class="fa fa-check"></i>Seeing it</a></li>
+</ul></li>
+<li class="chapter" data-level="1.4" data-path="pd-fe.html"><a href="pd-fe.html"><i class="fa fa-check"></i><b>1.4</b> The fixed effects estimator</a>
+<ul>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#the-within-transformation"><i class="fa fa-check"></i>The within transformation</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#the-same-number-three-ways"><i class="fa fa-check"></i>The same number, three ways</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#the-degrees-of-freedom"><i class="fa fa-check"></i>The degrees of freedom</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#the-fit"><i class="fa fa-check"></i>The fit</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#the-farm-intercepts"><i class="fa fa-check"></i>The farm intercepts</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#what-the-transformation-throws-away"><i class="fa fa-check"></i>What the transformation throws away</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#fixed-effects-or-first-differences"><i class="fa fa-check"></i>Fixed effects or first differences?</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#fixed-effects-and-measurement-error"><i class="fa fa-check"></i>Fixed effects and measurement error</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#unbalanced-panels-and-attrition"><i class="fa fa-check"></i>Unbalanced panels and attrition</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#inference"><i class="fa fa-check"></i>Inference</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#what-to-remember-about-fixed-effects"><i class="fa fa-check"></i>What to remember about fixed effects</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#the-between-estimator"><i class="fa fa-check"></i>The between estimator</a></li>
+</ul></li>
+<li class="chapter" data-level="1.5" data-path="pd-re.html"><a href="pd-re.html"><i class="fa fa-check"></i><b>1.5</b> Random effects</a></li>
+<li class="chapter" data-level="1.6" data-path="pd-hausman.html"><a href="pd-hausman.html"><i class="fa fa-check"></i><b>1.6</b> Fixed or random? The Hausman test</a></li>
+<li class="chapter" data-level="1.7" data-path="pd-cre.html"><a href="pd-cre.html"><i class="fa fa-check"></i><b>1.7</b> Correlated random effects</a>
+<ul>
+<li class="chapter" data-level="" data-path="pd-cre.html"><a href="pd-cre.html#recovering-time-constant-variables"><i class="fa fa-check"></i>Recovering time-constant variables</a></li>
+</ul></li>
+<li class="chapter" data-level="1.8" data-path="pd-mc.html"><a href="pd-mc.html"><i class="fa fa-check"></i><b>1.8</b> All four on trial</a></li>
+<li class="chapter" data-level="1.9" data-path="pd-asi.html"><a href="pd-asi.html"><i class="fa fa-check"></i><b>1.9</b> Real data: profit and scale in Indian states</a>
+<ul>
+<li class="chapter" data-level="" data-path="pd-asi.html"><a href="pd-asi.html#time-matters-too"><i class="fa fa-check"></i>Time matters too</a></li>
+</ul></li>
+<li class="chapter" data-level="1.10" data-path="pd-choosing.html"><a href="pd-choosing.html"><i class="fa fa-check"></i><b>1.10</b> Choosing and using the estimators</a></li>
+<li class="chapter" data-level="1.11" data-path="pd-summary.html"><a href="pd-summary.html"><i class="fa fa-check"></i><b>1.11</b> Summary</a></li>
+<li class="chapter" data-level="1.12" data-path="pd-practice.html"><a href="pd-practice.html"><i class="fa fa-check"></i><b>1.12</b> Practice problems</a>
+<ul>
+<li class="chapter" data-level="" data-path="pd-practice.html"><a href="pd-practice.html#numerical-problems"><i class="fa fa-check"></i>Numerical problems</a></li>
+<li class="chapter" data-level="" data-path="pd-practice.html"><a href="pd-practice.html#r-exercises"><i class="fa fa-check"></i>R exercises</a></li>
+</ul></li>
+<li class="chapter" data-level="1.13" data-path="pd-question-bank.html"><a href="pd-question-bank.html"><i class="fa fa-check"></i><b>1.13</b> Question bank</a>
+<ul>
+<li class="chapter" data-level="" data-path="pd-question-bank.html"><a href="pd-question-bank.html#multiple-choice"><i class="fa fa-check"></i>Multiple choice</a></li>
+<li class="chapter" data-level="" data-path="pd-question-bank.html"><a href="pd-question-bank.html#short-reasoning"><i class="fa fa-check"></i>Short reasoning</a></li>
+<li class="chapter" data-level="" data-path="pd-question-bank.html"><a href="pd-question-bank.html#numerical"><i class="fa fa-check"></i>Numerical</a></li>
+</ul></li>
+<li class="chapter" data-level="1.14" data-path="pd-looking-ahead.html"><a href="pd-looking-ahead.html"><i class="fa fa-check"></i><b>1.14</b> Looking ahead</a></li>
+</ul></li>
+<li class="divider"></li>
+<li class="toc-after">Kedar Kulkarni &middot; Azim Premji University<br>
+<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></li>
+
+</ul>
+
+      </nav>
+    </div>
+
+    <div class="book-body">
+      <div class="body-inner">
+        <div class="book-header" role="navigation">
+          <h1>
+            <i class="fa fa-circle-o-notch fa-spin"></i><a href="./">Advanced Econometrics</a>
+          </h1>
+        </div>
+
+        <div class="page-wrapper" tabindex="-1" role="main">
+          <div class="page-inner">
+
+            <section class="normal" id="section-">
+<div id="pd-asi" class="section level2 hasAnchor" number="1.9">
+<h2><span class="header-section-number">1.9</span> Real data: profit and scale in Indian states<a href="pd-asi.html#pd-asi" class="anchor-section" aria-label="Anchor link to header"></a></h2>
+<div class="question">
+<p>Do industrial profits rise with the size of a state’s manufacturing sector?</p>
+</div>
+<p>The file <code>asi-state-profit.csv</code> has the gross value added (GVA) and profit of
+registered manufacturing in each state, by year, taken from the Annual Survey of
+Industries. We ask whether, in a year when a state’s manufacturing sector is
+larger, a larger fraction of its value added is retained as profit.</p>
+<p>The outcome is the <strong>profit share</strong> (profit divided by GVA), the explanatory
+variable the log of GVA. We keep the 21 states observed in all 43 years from
+1980 to 2023 so that the panel is balanced.</p>
+<div class="sourceCode" id="cb62"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb62-1"><a href="pd-asi.html#cb62-1" tabindex="-1"></a>asi <span class="ot">&lt;-</span> <span class="fu">read.csv</span>(<span class="st">&quot;../data/asi-state-profit.csv&quot;</span>)</span>
+<span id="cb62-2"><a href="pd-asi.html#cb62-2" tabindex="-1"></a>years_seen <span class="ot">&lt;-</span> <span class="fu">table</span>(asi<span class="sc">$</span>state)</span>
+<span id="cb62-3"><a href="pd-asi.html#cb62-3" tabindex="-1"></a>asi <span class="ot">&lt;-</span> asi[asi<span class="sc">$</span>state <span class="sc">%in%</span> <span class="fu">names</span>(years_seen)[years_seen <span class="sc">==</span> <span class="dv">43</span>], ]</span>
+<span id="cb62-4"><a href="pd-asi.html#cb62-4" tabindex="-1"></a>asi<span class="sc">$</span>lgva <span class="ot">&lt;-</span> <span class="fu">log</span>(asi<span class="sc">$</span>gva)</span>
+<span id="cb62-5"><a href="pd-asi.html#cb62-5" tabindex="-1"></a>asi<span class="sc">$</span>xbar <span class="ot">&lt;-</span> <span class="fu">ave</span>(asi<span class="sc">$</span>lgva, asi<span class="sc">$</span>state)</span>
+<span id="cb62-6"><a href="pd-asi.html#cb62-6" tabindex="-1"></a></span>
+<span id="cb62-7"><a href="pd-asi.html#cb62-7" tabindex="-1"></a><span class="fu">c</span>(<span class="at">states =</span> <span class="fu">length</span>(<span class="fu">unique</span>(asi<span class="sc">$</span>state)), <span class="at">rows =</span> <span class="fu">nrow</span>(asi))</span></code></pre></div>
+<pre><code>#&gt; states   rows 
+#&gt;     21    903</code></pre>
+<p>Profit share is bounded above by 1 and can be strongly negative in bad years,
+so a few extreme values will matter.</p>
+<div class="sourceCode" id="cb64"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb64-1"><a href="pd-asi.html#cb64-1" tabindex="-1"></a>pooled_a <span class="ot">&lt;-</span> <span class="fu">lm</span>(profit_share <span class="sc">~</span> lgva, <span class="at">data =</span> asi)</span>
+<span id="cb64-2"><a href="pd-asi.html#cb64-2" tabindex="-1"></a>fe_a     <span class="ot">&lt;-</span> <span class="fu">lm</span>(profit_share <span class="sc">~</span> lgva <span class="sc">+</span> <span class="fu">factor</span>(state), <span class="at">data =</span> asi)</span>
+<span id="cb64-3"><a href="pd-asi.html#cb64-3" tabindex="-1"></a>cre_a    <span class="ot">&lt;-</span> <span class="fu">lm</span>(profit_share <span class="sc">~</span> lgva <span class="sc">+</span> xbar, <span class="at">data =</span> asi)</span>
+<span id="cb64-4"><a href="pd-asi.html#cb64-4" tabindex="-1"></a>est_a    <span class="ot">&lt;-</span> <span class="fu">fe_re</span>(asi, <span class="st">&quot;state&quot;</span>, <span class="st">&quot;profit_share&quot;</span>, <span class="st">&quot;lgva&quot;</span>)</span>
+<span id="cb64-5"><a href="pd-asi.html#cb64-5" tabindex="-1"></a></span>
+<span id="cb64-6"><a href="pd-asi.html#cb64-6" tabindex="-1"></a>res <span class="ot">&lt;-</span> <span class="fu">rbind</span>(</span>
+<span id="cb64-7"><a href="pd-asi.html#cb64-7" tabindex="-1"></a>  <span class="at">Pooled =</span> <span class="fu">c</span>(<span class="fu">coef</span>(pooled_a)[<span class="st">&quot;lgva&quot;</span>], <span class="fu">cluster_se</span>(pooled_a, asi<span class="sc">$</span>state)[<span class="st">&quot;lgva&quot;</span>]),</span>
+<span id="cb64-8"><a href="pd-asi.html#cb64-8" tabindex="-1"></a>  <span class="at">Fixed  =</span> <span class="fu">c</span>(<span class="fu">coef</span>(fe_a)[<span class="st">&quot;lgva&quot;</span>],     <span class="fu">cluster_se</span>(fe_a, asi<span class="sc">$</span>state)[<span class="st">&quot;lgva&quot;</span>]),</span>
+<span id="cb64-9"><a href="pd-asi.html#cb64-9" tabindex="-1"></a>  <span class="at">Random =</span> <span class="fu">c</span>(est_a[<span class="st">&quot;b_re&quot;</span>], <span class="cn">NA</span>),</span>
+<span id="cb64-10"><a href="pd-asi.html#cb64-10" tabindex="-1"></a>  <span class="at">CRE    =</span> <span class="fu">c</span>(<span class="fu">coef</span>(cre_a)[<span class="st">&quot;lgva&quot;</span>],    <span class="fu">cluster_se</span>(cre_a, asi<span class="sc">$</span>state)[<span class="st">&quot;lgva&quot;</span>]))</span>
+<span id="cb64-11"><a href="pd-asi.html#cb64-11" tabindex="-1"></a><span class="fu">colnames</span>(res) <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">&quot;Estimate&quot;</span>, <span class="st">&quot;Clustered SE&quot;</span>)</span>
+<span id="cb64-12"><a href="pd-asi.html#cb64-12" tabindex="-1"></a><span class="fu">round</span>(res, <span class="dv">4</span>)</span></code></pre></div>
+<pre><code>#&gt;        Estimate Clustered SE
+#&gt; Pooled   0.0618       0.0192
+#&gt; Fixed    0.0826       0.0114
+#&gt; Random   0.0803           NA
+#&gt; CRE      0.0826       0.0114</code></pre>
+<p>The pooled slope is 0.062; fixed effects is
+0.083. A state where manufacturing is larger than
+<em>its own</em> usual level retains about 0.8 percentage points more of value added as
+profit for each 10% rise in GVA (<span class="math inline">\(0.083 \times 0.10\)</span>). Pooled OLS understates it,
+since it also compares states that differ in size for other reasons.</p>
+<p>Now test whether the random effects assumption holds.</p>
+<div class="sourceCode" id="cb66"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb66-1"><a href="pd-asi.html#cb66-1" tabindex="-1"></a><span class="fu">round</span>(<span class="fu">hausman</span>(est_a), <span class="dv">4</span>)</span></code></pre></div>
+<pre><code>#&gt;       H p_value 
+#&gt;  3.5031  0.0613</code></pre>
+<div class="sourceCode" id="cb68"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb68-1"><a href="pd-asi.html#cb68-1" tabindex="-1"></a>se_psi <span class="ot">&lt;-</span> <span class="fu">cluster_se</span>(cre_a, asi<span class="sc">$</span>state)[<span class="st">&quot;xbar&quot;</span>]</span>
+<span id="cb68-2"><a href="pd-asi.html#cb68-2" tabindex="-1"></a><span class="fu">round</span>(<span class="fu">c</span>(<span class="at">psi_hat =</span> <span class="fu">unname</span>(<span class="fu">coef</span>(cre_a)[<span class="st">&quot;xbar&quot;</span>]), <span class="at">clustered_se =</span> <span class="fu">unname</span>(se_psi),</span>
+<span id="cb68-3"><a href="pd-asi.html#cb68-3" tabindex="-1"></a>        <span class="at">t =</span> <span class="fu">unname</span>(<span class="fu">coef</span>(cre_a)[<span class="st">&quot;xbar&quot;</span>] <span class="sc">/</span> se_psi)), <span class="dv">3</span>)</span></code></pre></div>
+<pre><code>#&gt;      psi_hat clustered_se            t 
+#&gt;       -0.032        0.027       -1.195</code></pre>
+<p>The Hausman test is borderline (<span class="math inline">\(p\)</span> close to 0.06) and the clustered test on
+<span class="math inline">\(\hat{\psi}\)</span> does not reject. Different questions, different answers, and here
+neither is decisive. With only 21 states, no test is going to be definitive.</p>
+<div id="time-matters-too" class="section level3 unnumbered hasAnchor">
+<h3>Time matters too<a href="pd-asi.html#time-matters-too" class="anchor-section" aria-label="Anchor link to header"></a></h3>
+<p>Everything so far removed what is constant over time within a state. But
+profit shares, GVA and prices all drift over 43 years for reasons that affect
+every state at once: inflation, liberalisation, a changing mix of industries.
+Anything common to all states in a year can be absorbed by adding a <strong>dummy for
+each year</strong> — the unit-and-time version of fixed effects, called <strong>two-way fixed
+effects</strong>.</p>
+<div class="sourceCode" id="cb70"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb70-1"><a href="pd-asi.html#cb70-1" tabindex="-1"></a>fe2_a  <span class="ot">&lt;-</span> <span class="fu">lm</span>(profit_share <span class="sc">~</span> lgva <span class="sc">+</span> <span class="fu">factor</span>(state) <span class="sc">+</span> <span class="fu">factor</span>(yr), <span class="at">data =</span> asi)</span>
+<span id="cb70-2"><a href="pd-asi.html#cb70-2" tabindex="-1"></a>cre2_a <span class="ot">&lt;-</span> <span class="fu">lm</span>(profit_share <span class="sc">~</span> lgva <span class="sc">+</span> xbar <span class="sc">+</span> <span class="fu">factor</span>(yr), <span class="at">data =</span> asi)</span>
+<span id="cb70-3"><a href="pd-asi.html#cb70-3" tabindex="-1"></a></span>
+<span id="cb70-4"><a href="pd-asi.html#cb70-4" tabindex="-1"></a><span class="fu">round</span>(<span class="fu">rbind</span>(</span>
+<span id="cb70-5"><a href="pd-asi.html#cb70-5" tabindex="-1"></a>  <span class="st">`</span><span class="at">Fixed, state only</span><span class="st">`</span>    <span class="ot">=</span> <span class="fu">c</span>(<span class="fu">coef</span>(fe_a)[<span class="st">&quot;lgva&quot;</span>],  <span class="fu">cluster_se</span>(fe_a, asi<span class="sc">$</span>state)[<span class="st">&quot;lgva&quot;</span>]),</span>
+<span id="cb70-6"><a href="pd-asi.html#cb70-6" tabindex="-1"></a>  <span class="st">`</span><span class="at">Fixed, state + year</span><span class="st">`</span>  <span class="ot">=</span> <span class="fu">c</span>(<span class="fu">coef</span>(fe2_a)[<span class="st">&quot;lgva&quot;</span>], <span class="fu">cluster_se</span>(fe2_a, asi<span class="sc">$</span>state)[<span class="st">&quot;lgva&quot;</span>]),</span>
+<span id="cb70-7"><a href="pd-asi.html#cb70-7" tabindex="-1"></a>  <span class="st">`</span><span class="at">CRE: coefficient on x</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">c</span>(<span class="fu">coef</span>(cre2_a)[<span class="st">&quot;lgva&quot;</span>], <span class="fu">cluster_se</span>(cre2_a, asi<span class="sc">$</span>state)[<span class="st">&quot;lgva&quot;</span>]),</span>
+<span id="cb70-8"><a href="pd-asi.html#cb70-8" tabindex="-1"></a>  <span class="st">`</span><span class="at">CRE: coefficient on mean</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">c</span>(<span class="fu">coef</span>(cre2_a)[<span class="st">&quot;xbar&quot;</span>], <span class="fu">cluster_se</span>(cre2_a, asi<span class="sc">$</span>state)[<span class="st">&quot;xbar&quot;</span>])),</span>
+<span id="cb70-9"><a href="pd-asi.html#cb70-9" tabindex="-1"></a>  <span class="dv">4</span>)</span></code></pre></div>
+<pre><code>#&gt;                             lgva   lgva
+#&gt; Fixed, state only         0.0826 0.0114
+#&gt; Fixed, state + year       0.1824 0.0294
+#&gt; CRE: coefficient on x     0.1824 0.0294
+#&gt; CRE: coefficient on mean -0.1319 0.0555</code></pre>
+<p>The estimate <strong>more than doubles</strong>, to 0.182, once
+year effects are included. GVA is measured in current rupees, so it rises in
+every state every year with inflation, and the profit share has its own trend; a
+regression that ignores common time effects mixes that trend into the slope.
+After removing it, a state’s own deviation from its yearly norm is what
+remains. And now the CRE coefficient on the mean is different from zero
+(<span class="math inline">\(t \approx -2.4\)</span>), so the random effects assumption fails once time is
+controlled for.</p>
+<div class="watchout">
+<p>The two sets of results are a reminder that a specification choice can change the
+answer as much as the choice of estimator. Neither state nor year dummies will
+remove a <strong>time-varying, state-specific</strong> influence — a state’s policy change in
+1995, a new industrial estate — and a causal reading of 0.18 would need an
+argument that no such influence moves with GVA. Fixed effects supports the
+claim “within a state, in years when GVA is high, the profit share is high”.
+It does not by itself support “raising GVA raises profits”.</p>
+</div>
+</div>
+</div>
+<script>
+// Solutions are written as plain fenced divs in the source, so the PDF edition
+// can typeset them as boxes. On the web they should stay hidden until asked
+// for, so wrap each one in a <details> here.
+document.addEventListener("DOMContentLoaded", function () {
+  document.querySelectorAll("div.answer").forEach(function (div) {
+    var d = document.createElement("details");
+    d.className = "answer";
+    var s = document.createElement("summary");
+    s.textContent = "Show the solution";
+    d.appendChild(s);
+    while (div.firstChild) d.appendChild(div.firstChild);
+    div.parentNode.replaceChild(d, div);
+  });
+});
+</script>
+            </section>
+
+          </div>
+        </div>
+      </div>
+<a href="pd-mc.html" class="navigation navigation-prev " aria-label="Previous page"><i class="fa fa-angle-left"></i></a>
+<a href="pd-choosing.html" class="navigation navigation-next " aria-label="Next page"><i class="fa fa-angle-right"></i></a>
+    </div>
+  </div>
+<script src="libs/gitbook-2.6.7/js/app.min.js"></script>
+<script src="libs/gitbook-2.6.7/js/clipboard.min.js"></script>
+<script src="libs/gitbook-2.6.7/js/plugin-search.js"></script>
+<script src="libs/gitbook-2.6.7/js/plugin-sharing.js"></script>
+<script src="libs/gitbook-2.6.7/js/plugin-fontsettings.js"></script>
+<script src="libs/gitbook-2.6.7/js/plugin-bookdown.js"></script>
+<script src="libs/gitbook-2.6.7/js/jquery.highlight.js"></script>
+<script src="libs/gitbook-2.6.7/js/plugin-clipboard.js"></script>
+<script>
+gitbook.require(["gitbook"], function(gitbook) {
+gitbook.start({
+  "sharing": {
+    "github": true,
+    "facebook": false,
+    "twitter": false,
+    "linkedin": false,
+    "weibo": false,
+    "instapaper": false,
+    "vk": false,
+    "whatsapp": false,
+    "all": false
+  },
+  "fontsettings": {
+    "theme": "white",
+    "family": "sans",
+    "size": 2
+  },
+  "edit": {
+    "link": "https://github.com/kedarkulkarni1991/stats-econometrics-r/edit/main/vol3/01-panel-data.Rmd",
+    "text": "Edit"
+  },
+  "history": {
+    "link": null,
+    "text": null
+  },
+  "view": {
+    "link": null,
+    "text": null
+  },
+  "download": ["stats-vol3.pdf"],
+  "search": {
+    "engine": "fuse",
+    "options": null
+  },
+  "toc": {
+    "collapse": "subsection",
+    "scroll_highlight": true
+  },
+  "toolbar": {
+    "position": "fixed"
+  },
+  "info": false
+});
+});
+</script>
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    var src = "true";
+    if (src === "" || src === "true") src = "https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.9/latest.js?config=TeX-MML-AM_CHTML";
+    if (location.protocol !== "file:")
+      if (/^https?:/.test(src))
+        src = src.replace(/^https?:/, '');
+    script.src = src;
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+</body>
+
+</html>

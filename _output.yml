@@ -3,7 +3,7 @@ bookdown::gitbook:
   includes:
     after_body: html/solutions.html
   highlight: tango
-  split_by: section
+  split_by: chapter
   number_sections: true
   config:
     toc:
@@ -11,6 +11,7 @@ bookdown::gitbook:
       scroll_highlight: true
       before: |
         <li class="toc-logo"><a href="./"><strong>Statistics &amp; Econometrics with R</strong></a></li>
+        <li class="toc-logo">A series in four volumes</li>
       after: |
         <li class="toc-after">Kedar Kulkarni · Azim Premji University<br>
         <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></li>
@@ -37,7 +38,7 @@ bookdown::gitbook:
       whatsapp: no
       all: no
     info: false
-    download: ["pdf"]
+    download: no
 
 bookdown::pdf_book:
   latex_engine: xelatex

@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="" xml:lang="">
+<head>
+
+  <meta charset="utf-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <title>1.4 The fixed effects estimator | Advanced Econometrics</title>
+  <meta name="description" content="<p>Volume III of four. Panel data, time series, and outcomes that are binary or
+bounded: the cases the classical regression model cannot handle as it stands.</p>" />
+  <meta name="generator" content="bookdown 0.47 and GitBook 2.6.7" />
+
+  <meta property="og:title" content="1.4 The fixed effects estimator | Advanced Econometrics" />
+  <meta property="og:type" content="book" />
+  
+  <meta property="og:description" content="<p>Volume III of four. Panel data, time series, and outcomes that are binary or
+bounded: the cases the classical regression model cannot handle as it stands.</p>" />
+  <meta name="github-repo" content="kedarkulkarni1991/stats-econometrics-r" />
+
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="1.4 The fixed effects estimator | Advanced Econometrics" />
+  
+  <meta name="twitter:description" content="<p>Volume III of four. Panel data, time series, and outcomes that are binary or
+bounded: the cases the classical regression model cannot handle as it stands.</p>" />
+  
+
+<meta name="author" content="Kedar Kulkarni" />
+
+
+
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  
+  
+<link rel="prev" href="pd-pooled.html"/>
+<link rel="next" href="pd-re.html"/>
+<script src="libs/jquery-3.6.0/jquery-3.6.0.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/fuse.js@6.4.6/dist/fuse.min.js"></script>
+<link href="libs/gitbook-2.6.7/css/style.css" rel="stylesheet" />
+<link href="libs/gitbook-2.6.7/css/plugin-table.css" rel="stylesheet" />
+<link href="libs/gitbook-2.6.7/css/plugin-bookdown.css" rel="stylesheet" />
+<link href="libs/gitbook-2.6.7/css/plugin-highlight.css" rel="stylesheet" />
+<link href="libs/gitbook-2.6.7/css/plugin-search.css" rel="stylesheet" />
+<link href="libs/gitbook-2.6.7/css/plugin-fontsettings.css" rel="stylesheet" />
+<link href="libs/gitbook-2.6.7/css/plugin-clipboard.css" rel="stylesheet" />
+
+
+
+
+
+
+
+
+<link href="libs/anchor-sections-1.1.0/anchor-sections.css" rel="stylesheet" />
+<link href="libs/anchor-sections-1.1.0/anchor-sections-hash.css" rel="stylesheet" />
+<script src="libs/anchor-sections-1.1.0/anchor-sections.js"></script>
+
+
+<style type="text/css">
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+    color: #aaaaaa;
+  }
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
+div.sourceCode
+  {  background-color: #f8f8f8; }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ef2929; } /* Alert */
+code span.an { color: #8f5902; font-weight: bold; font-style: italic; } /* Annotation */
+code span.at { color: #204a87; } /* Attribute */
+code span.bn { color: #0000cf; } /* BaseN */
+code span.cf { color: #204a87; font-weight: bold; } /* ControlFlow */
+code span.ch { color: #4e9a06; } /* Char */
+code span.cn { color: #8f5902; } /* Constant */
+code span.co { color: #8f5902; font-style: italic; } /* Comment */
+code span.cv { color: #8f5902; font-weight: bold; font-style: italic; } /* CommentVar */
+code span.do { color: #8f5902; font-weight: bold; font-style: italic; } /* Documentation */
+code span.dt { color: #204a87; } /* DataType */
+code span.dv { color: #0000cf; } /* DecVal */
+code span.er { color: #a40000; font-weight: bold; } /* Error */
+code span.ex { } /* Extension */
+code span.fl { color: #0000cf; } /* Float */
+code span.fu { color: #204a87; font-weight: bold; } /* Function */
+code span.im { } /* Import */
+code span.in { color: #8f5902; font-weight: bold; font-style: italic; } /* Information */
+code span.kw { color: #204a87; font-weight: bold; } /* Keyword */
+code span.op { color: #ce5c00; font-weight: bold; } /* Operator */
+code span.ot { color: #8f5902; } /* Other */
+code span.pp { color: #8f5902; font-style: italic; } /* Preprocessor */
+code span.sc { color: #ce5c00; font-weight: bold; } /* SpecialChar */
+code span.ss { color: #4e9a06; } /* SpecialString */
+code span.st { color: #4e9a06; } /* String */
+code span.va { color: #000000; } /* Variable */
+code span.vs { color: #4e9a06; } /* VerbatimString */
+code span.wa { color: #8f5902; font-weight: bold; font-style: italic; } /* Warning */
+</style>
+
+<style type="text/css">
+  
+  div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+</style>
+
+<link rel="stylesheet" href="../css/style.css" type="text/css" />
+</head>
+
+<body>
+
+
+
+  <div class="book without-animation with-summary font-size-2 font-family-1" data-basepath=".">
+
+    <div class="book-summary">
+      <nav role="navigation">
+
+<ul class="summary">
+<li class="toc-logo"><a href="./"><strong>Vol III. Advanced Econometrics</strong></a></li>
+<li class="toc-logo"><a href="../">&#8592; All four volumes</a></li>
+
+<li class="divider"></li>
+<li class="chapter" data-level="" data-path="index.html"><a href="index.html"><i class="fa fa-check"></i>Welcome</a>
+<ul>
+<li class="chapter" data-level="" data-path="the-four-volumes.html"><a href="the-four-volumes.html"><i class="fa fa-check"></i>The four volumes</a></li>
+<li class="chapter" data-level="" data-path="what-this-volume-assumes.html"><a href="what-this-volume-assumes.html"><i class="fa fa-check"></i>What this volume assumes</a></li>
+<li class="chapter" data-level="" data-path="preface.html"><a href="preface.html"><i class="fa fa-check"></i>Preface</a></li>
+<li class="chapter" data-level="" data-path="how-to-use-this-book.html"><a href="how-to-use-this-book.html"><i class="fa fa-check"></i>How to use this book</a>
+<ul>
+<li class="chapter" data-level="" data-path="how-to-use-this-book.html"><a href="how-to-use-this-book.html#read-the-book-in-order"><i class="fa fa-check"></i>Read the book in order</a></li>
+<li class="chapter" data-level="" data-path="how-to-use-this-book.html"><a href="how-to-use-this-book.html#work-through-the-mathematics"><i class="fa fa-check"></i>Work through the mathematics</a></li>
+<li class="chapter" data-level="" data-path="how-to-use-this-book.html"><a href="how-to-use-this-book.html#think-in-words-before-thinking-in-mathematics"><i class="fa fa-check"></i>Think in words before thinking in mathematics</a></li>
+<li class="chapter" data-level="" data-path="how-to-use-this-book.html"><a href="how-to-use-this-book.html#write-the-code-yourself"><i class="fa fa-check"></i>Write the code yourself</a></li>
+<li class="chapter" data-level="" data-path="how-to-use-this-book.html"><a href="how-to-use-this-book.html#think-before-calculating"><i class="fa fa-check"></i>Think before calculating</a></li>
+<li class="chapter" data-level="" data-path="how-to-use-this-book.html"><a href="how-to-use-this-book.html#attempt-the-exercises-first"><i class="fa fa-check"></i>Attempt the exercises first</a></li>
+<li class="chapter" data-level="" data-path="how-to-use-this-book.html"><a href="how-to-use-this-book.html#use-the-book-as-a-reference"><i class="fa fa-check"></i>Use the book as a reference</a></li>
+<li class="chapter" data-level="" data-path="how-to-use-this-book.html"><a href="how-to-use-this-book.html#learn-by-connecting-ideas"><i class="fa fa-check"></i>Learn by connecting ideas</a></li>
+</ul></li>
+<li class="chapter" data-level="" data-path="a-note-on-the-data.html"><a href="a-note-on-the-data.html"><i class="fa fa-check"></i>A note on the data</a></li>
+<li class="chapter" data-level="" data-path="what-you-need.html"><a href="what-you-need.html"><i class="fa fa-check"></i>What you need</a></li>
+<li class="chapter" data-level="" data-path="mathematical-background.html"><a href="mathematical-background.html"><i class="fa fa-check"></i>Mathematical background</a></li>
+<li class="chapter" data-level="" data-path="licence-and-citation.html"><a href="licence-and-citation.html"><i class="fa fa-check"></i>Licence and citation</a></li>
+</ul></li>
+<li class="chapter" data-level="1" data-path="panel-data.html"><a href="panel-data.html"><i class="fa fa-check"></i><b>1</b> Panel Data: Comparing a Unit with Itself</a>
+<ul>
+<li class="chapter" data-level="1.1" data-path="pd-motivation.html"><a href="pd-motivation.html"><i class="fa fa-check"></i><b>1.1</b> The same unit, observed again</a></li>
+<li class="chapter" data-level="1.2" data-path="pd-structure.html"><a href="pd-structure.html"><i class="fa fa-check"></i><b>1.2</b> What panel data look like</a>
+<ul>
+<li class="chapter" data-level="" data-path="pd-structure.html"><a href="pd-structure.html#the-model"><i class="fa fa-check"></i>The model</a></li>
+<li class="chapter" data-level="" data-path="pd-structure.html"><a href="pd-structure.html#two-sources-of-variation"><i class="fa fa-check"></i>Two sources of variation</a></li>
+</ul></li>
+<li class="chapter" data-level="1.3" data-path="pd-pooled.html"><a href="pd-pooled.html"><i class="fa fa-check"></i><b>1.3</b> Why pooling fails</a>
+<ul>
+<li class="chapter" data-level="" data-path="pd-pooled.html"><a href="pd-pooled.html#problem-1-bias"><i class="fa fa-check"></i>Problem 1: bias</a></li>
+<li class="chapter" data-level="" data-path="pd-pooled.html"><a href="pd-pooled.html#problem-2-standard-errors"><i class="fa fa-check"></i>Problem 2: standard errors</a></li>
+<li class="chapter" data-level="" data-path="pd-pooled.html"><a href="pd-pooled.html#seeing-it"><i class="fa fa-check"></i>Seeing it</a></li>
+</ul></li>
+<li class="chapter" data-level="1.4" data-path="pd-fe.html"><a href="pd-fe.html"><i class="fa fa-check"></i><b>1.4</b> The fixed effects estimator</a>
+<ul>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#the-within-transformation"><i class="fa fa-check"></i>The within transformation</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#the-same-number-three-ways"><i class="fa fa-check"></i>The same number, three ways</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#the-degrees-of-freedom"><i class="fa fa-check"></i>The degrees of freedom</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#the-fit"><i class="fa fa-check"></i>The fit</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#the-farm-intercepts"><i class="fa fa-check"></i>The farm intercepts</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#what-the-transformation-throws-away"><i class="fa fa-check"></i>What the transformation throws away</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#fixed-effects-or-first-differences"><i class="fa fa-check"></i>Fixed effects or first differences?</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#fixed-effects-and-measurement-error"><i class="fa fa-check"></i>Fixed effects and measurement error</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#unbalanced-panels-and-attrition"><i class="fa fa-check"></i>Unbalanced panels and attrition</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#inference"><i class="fa fa-check"></i>Inference</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#what-to-remember-about-fixed-effects"><i class="fa fa-check"></i>What to remember about fixed effects</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#the-between-estimator"><i class="fa fa-check"></i>The between estimator</a></li>
+</ul></li>
+<li class="chapter" data-level="1.5" data-path="pd-re.html"><a href="pd-re.html"><i class="fa fa-check"></i><b>1.5</b> Random effects</a></li>
+<li class="chapter" data-level="1.6" data-path="pd-hausman.html"><a href="pd-hausman.html"><i class="fa fa-check"></i><b>1.6</b> Fixed or random? The Hausman test</a></li>
+<li class="chapter" data-level="1.7" data-path="pd-cre.html"><a href="pd-cre.html"><i class="fa fa-check"></i><b>1.7</b> Correlated random effects</a>
+<ul>
+<li class="chapter" data-level="" data-path="pd-cre.html"><a href="pd-cre.html#recovering-time-constant-variables"><i class="fa fa-check"></i>Recovering time-constant variables</a></li>
+</ul></li>
+<li class="chapter" data-level="1.8" data-path="pd-mc.html"><a href="pd-mc.html"><i class="fa fa-check"></i><b>1.8</b> All four on trial</a></li>
+<li class="chapter" data-level="1.9" data-path="pd-asi.html"><a href="pd-asi.html"><i class="fa fa-check"></i><b>1.9</b> Real data: profit and scale in Indian states</a>
+<ul>
+<li class="chapter" data-level="" data-path="pd-asi.html"><a href="pd-asi.html#time-matters-too"><i class="fa fa-check"></i>Time matters too</a></li>
+</ul></li>
+<li class="chapter" data-level="1.10" data-path="pd-choosing.html"><a href="pd-choosing.html"><i class="fa fa-check"></i><b>1.10</b> Choosing and using the estimators</a></li>
+<li class="chapter" data-level="1.11" data-path="pd-summary.html"><a href="pd-summary.html"><i class="fa fa-check"></i><b>1.11</b> Summary</a></li>
+<li class="chapter" data-level="1.12" data-path="pd-practice.html"><a href="pd-practice.html"><i class="fa fa-check"></i><b>1.12</b> Practice problems</a>
+<ul>
+<li class="chapter" data-level="" data-path="pd-practice.html"><a href="pd-practice.html#numerical-problems"><i class="fa fa-check"></i>Numerical problems</a></li>
+<li class="chapter" data-level="" data-path="pd-practice.html"><a href="pd-practice.html#r-exercises"><i class="fa fa-check"></i>R exercises</a></li>
+</ul></li>
+<li class="chapter" data-level="1.13" data-path="pd-question-bank.html"><a href="pd-question-bank.html"><i class="fa fa-check"></i><b>1.13</b> Question bank</a>
+<ul>
+<li class="chapter" data-level="" data-path="pd-question-bank.html"><a href="pd-question-bank.html#multiple-choice"><i class="fa fa-check"></i>Multiple choice</a></li>
+<li class="chapter" data-level="" data-path="pd-question-bank.html"><a href="pd-question-bank.html#short-reasoning"><i class="fa fa-check"></i>Short reasoning</a></li>
+<li class="chapter" data-level="" data-path="pd-question-bank.html"><a href="pd-question-bank.html#numerical"><i class="fa fa-check"></i>Numerical</a></li>
+</ul></li>
+<li class="chapter" data-level="1.14" data-path="pd-looking-ahead.html"><a href="pd-looking-ahead.html"><i class="fa fa-check"></i><b>1.14</b> Looking ahead</a></li>
+</ul></li>
+<li class="divider"></li>
+<li class="toc-after">Kedar Kulkarni &middot; Azim Premji University<br>
+<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></li>
+
+</ul>
+
+      </nav>
+    </div>
+
+    <div class="book-body">
+      <div class="body-inner">
+        <div class="book-header" role="navigation">
+          <h1>
+            <i class="fa fa-circle-o-notch fa-spin"></i><a href="./">Advanced Econometrics</a>
+          </h1>
+        </div>
+
+        <div class="page-wrapper" tabindex="-1" role="main">
+          <div class="page-inner">
+
+            <section class="normal" id="section-">
+<div id="pd-fe" class="section level2 hasAnchor" number="1.4">
+<h2><span class="header-section-number">1.4</span> The fixed effects estimator<a href="pd-fe.html#pd-fe" class="anchor-section" aria-label="Anchor link to header"></a></h2>
+<div class="question">
+<p>What exactly does the fixed effects estimator do — and what does it throw away?</p>
+</div>
+<div id="the-within-transformation" class="section level3 unnumbered hasAnchor">
+<h3>The within transformation<a href="pd-fe.html#the-within-transformation" class="anchor-section" aria-label="Anchor link to header"></a></h3>
+<p>Start with the model for one unit, and <strong>average it over time</strong>:</p>
+<p><span class="math display">\[\bar{y}_i = \beta_0 + \beta_1 \bar{x}_i + a_i + \bar{u}_i,
+\qquad \text{where } \bar{y}_i = \frac{1}{T}\sum_{t=1}^{T} y_{it}\]</span></p>
+<p>Because <span class="math inline">\(a_i\)</span> does not change with <span class="math inline">\(t\)</span>, it appears in the averaged equation
+exactly as it appeared in the original. Now <strong>subtract</strong> the averaged equation
+from the original, period by period:</p>
+<div class="theory">
+<p><span class="math display">\[
+\begin{aligned}
+y_{it} - \bar{y}_i
+  &amp;= \beta_1 (x_{it} - \bar{x}_i) + (a_i - a_i) + (u_{it} - \bar{u}_i)
+  \\[4pt]
+\ddot{y}_{it} &amp;= \beta_1 \ddot{x}_{it} + \ddot{u}_{it}
+\end{aligned}
+\]</span></p>
+<p>where a double dot marks a variable <strong>minus its unit’s own time average</strong>. The
+intercept <span class="math inline">\(\beta_0\)</span> cancels too, and so does <span class="math inline">\(a_i\)</span>.</p>
+</div>
+<p>This is the <strong>fixed effects transformation</strong>, also called the <strong>within
+transformation</strong>. The unobserved effect has vanished from the equation. Whatever
+<span class="math inline">\(a_i\)</span> is, and however it is related to <span class="math inline">\(x\)</span>, it cannot bias an estimate made from
+this equation because it is no longer there.</p>
+<p>The <strong>fixed effects (within) estimator</strong> is OLS on the transformed variables:</p>
+<p><span class="math display">\[\hat{\beta}_1^{FE} = \frac{\sum_{i}\sum_{t} \ddot{x}_{it}\,\ddot{y}_{it}}
+                          {\sum_{i}\sum_{t} \ddot{x}_{it}^{\,2}}\]</span></p>
+<p>Nothing about it is exotic. It is the slope formula of <a href="../vol2/ols.html">Volume II, Unit 7</a>, applied
+to deviations from each unit’s own mean instead of deviations from the overall
+mean.</p>
+<div class="sourceCode" id="cb16"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb16-1"><a href="pd-fe.html#cb16-1" tabindex="-1"></a>farms<span class="sc">$</span>y_dd <span class="ot">&lt;-</span> <span class="fu">demean</span>(farms<span class="sc">$</span>lyield, farms<span class="sc">$</span>farm)</span>
+<span id="cb16-2"><a href="pd-fe.html#cb16-2" tabindex="-1"></a>farms<span class="sc">$</span>x_dd <span class="ot">&lt;-</span> <span class="fu">demean</span>(farms<span class="sc">$</span>lfert,  farms<span class="sc">$</span>farm)</span>
+<span id="cb16-3"><a href="pd-fe.html#cb16-3" tabindex="-1"></a></span>
+<span id="cb16-4"><a href="pd-fe.html#cb16-4" tabindex="-1"></a>fe_by_hand <span class="ot">&lt;-</span> <span class="fu">sum</span>(farms<span class="sc">$</span>x_dd <span class="sc">*</span> farms<span class="sc">$</span>y_dd) <span class="sc">/</span> <span class="fu">sum</span>(farms<span class="sc">$</span>x_dd<span class="sc">^</span><span class="dv">2</span>)</span>
+<span id="cb16-5"><a href="pd-fe.html#cb16-5" tabindex="-1"></a><span class="fu">c</span>(<span class="at">fixed_effects =</span> fe_by_hand, <span class="at">pooled =</span> <span class="fu">unname</span>(<span class="fu">coef</span>(pooled)[<span class="dv">2</span>]), <span class="at">truth =</span> <span class="fl">0.30</span>)</span></code></pre></div>
+<pre><code>#&gt; fixed_effects        pooled         truth 
+#&gt;        0.2938        0.5248        0.3000</code></pre>
+<p>The fixed effects estimate is 0.294, close to the truth, where
+pooled OLS gave 0.525.</p>
+<div class="intuition">
+<p>A farm with good soil has high <span class="math inline">\(y\)</span> in all five seasons and high <span class="math inline">\(x\)</span> in all five.
+Subtracting the farm’s own averages shifts the whole cloud of that farm’s points
+to the origin, wherever it started. Good soil and bad soil are now the same
+cloud. All that survives is how the farm moves around <em>its own centre</em>: a season
+with more fertiliser than usual against a season with less.</p>
+<p>The comparison is the one we wanted: each farm against itself.</p>
+</div>
+<p>The identifying assumption is <strong>strict exogeneity</strong>: given <span class="math inline">\(a_i\)</span>, the
+idiosyncratic error in <em>every</em> period is uncorrelated with the explanatory
+variable in <em>every</em> period. What the estimator does <strong>not</strong> require is that
+<span class="math inline">\(a_i\)</span> be uncorrelated with <span class="math inline">\(x\)</span>. It permits arbitrary correlation between the
+unobserved effect and the explanatory variables, in every period. That is its
+whole advantage.</p>
+</div>
+<div id="the-same-number-three-ways" class="section level3 unnumbered hasAnchor">
+<h3>The same number, three ways<a href="pd-fe.html#the-same-number-three-ways" class="anchor-section" aria-label="Anchor link to header"></a></h3>
+<p>The fixed effects estimate can be reached by several routes. They agree exactly.</p>
+<p><strong>Route 1: the demeaned regression</strong> is the one above.</p>
+<p><strong>Route 2: dummy variables.</strong> Treat each farm’s <span class="math inline">\(a_i\)</span> as a parameter to be
+estimated — a separate intercept for each farm — by including a dummy for every
+farm, exactly as in <a href="../vol2/dummy-variables.html">Volume II, Unit 10</a>.</p>
+<p><span class="math display">\[y_{it} = \beta_1 x_{it} + \underbrace{\alpha_1 D1_i + \alpha_2 D2_i + \cdots + \alpha_N DN_i}_{\text{one intercept per farm}} + u_{it}\]</span></p>
+<div class="sourceCode" id="cb18"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb18-1"><a href="pd-fe.html#cb18-1" tabindex="-1"></a>lsdv <span class="ot">&lt;-</span> <span class="fu">lm</span>(lyield <span class="sc">~</span> lfert <span class="sc">+</span> <span class="fu">factor</span>(farm), <span class="at">data =</span> farms)</span>
+<span id="cb18-2"><a href="pd-fe.html#cb18-2" tabindex="-1"></a></span>
+<span id="cb18-3"><a href="pd-fe.html#cb18-3" tabindex="-1"></a><span class="fu">c</span>(<span class="at">demeaned =</span> fe_by_hand, <span class="at">dummies =</span> <span class="fu">unname</span>(<span class="fu">coef</span>(lsdv)[<span class="st">&quot;lfert&quot;</span>]))</span></code></pre></div>
+<pre><code>#&gt; demeaned  dummies 
+#&gt;   0.2938   0.2938</code></pre>
+<div class="sourceCode" id="cb20"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb20-1"><a href="pd-fe.html#cb20-1" tabindex="-1"></a><span class="fu">length</span>(<span class="fu">coef</span>(lsdv))</span></code></pre></div>
+<pre><code>#&gt; [1] 201</code></pre>
+<p>The coefficient on <code>lfert</code> is identical to every digit. It is the
+<strong>dummy variable regression</strong>, or LSDV (least squares dummy variables). With 200
+farms the model has 201 parameters. That is why nobody runs it
+in a large panel: the demeaning route gives the same slope without ever
+estimating the 200 intercepts.</p>
+<p>The agreement is Frisch–Waugh–Lovell (<a href="../vol2/mlr-fwl.html">Volume II, Unit 8</a>) at work. Including
+a dummy for every farm and then asking for the effect of <span class="math inline">\(x\)</span> is the same as
+first removing from <span class="math inline">\(x\)</span> and <span class="math inline">\(y\)</span> the part explained by the farm dummies — and
+what is left after regressing a variable on a full set of unit dummies is
+precisely its deviation from the unit mean.</p>
+<p><strong>Route 3: first differences.</strong> Subtract the previous period instead of the unit
+mean:</p>
+<p><span class="math display">\[\Delta y_{it} = y_{it} - y_{i,t-1}
+\quad\Rightarrow\quad
+\Delta y_{it} = \beta_1 \Delta x_{it} + \Delta u_{it}\]</span></p>
+<p><span class="math inline">\(a_i\)</span> cancels here too. With two periods this is the same estimator again. The
+next sections return to when the two differ.</p>
+<div class="watchout">
+<p>All three routes remove <span class="math inline">\(a_i\)</span> by comparing a unit only with itself, so all three
+are <strong>blind to anything constant over time</strong> and all three use only within-unit
+variation. Their differences are in efficiency and in what they assume about
+<span class="math inline">\(u_{it}\)</span>, not in what they can see.</p>
+</div>
+</div>
+<div id="the-degrees-of-freedom" class="section level3 unnumbered hasAnchor">
+<h3>The degrees of freedom<a href="pd-fe.html#the-degrees-of-freedom" class="anchor-section" aria-label="Anchor link to header"></a></h3>
+<p>The demeaned regression is an ordinary OLS regression on <span class="math inline">\(NT\)</span> rows with one
+slope, so one might expect <span class="math inline">\(NT - 1\)</span> degrees of freedom, and a standard error
+computed accordingly. That is wrong.</p>
+<p>Within each farm, the demeaned errors <span class="math inline">\(\ddot{u}_{it}\)</span> must add up to zero,
+because they are deviations from the farm’s own average. They are therefore not
+<span class="math inline">\(T\)</span> free numbers but <span class="math inline">\(T - 1\)</span>. Each of the <span class="math inline">\(N\)</span> units costs one degree of freedom,
+and the correct count is</p>
+<p><span class="math display">\[\text{df} = NT - N - k = N(T-1) - k\]</span></p>
+<p>where <span class="math inline">\(k\)</span> is the number of slopes. An <code>lm()</code> on demeaned data does not know this
+and uses <span class="math inline">\(NT - k\)</span>.</p>
+<div class="sourceCode" id="cb22"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb22-1"><a href="pd-fe.html#cb22-1" tabindex="-1"></a>n <span class="ot">&lt;-</span> <span class="fu">nrow</span>(farms); N <span class="ot">&lt;-</span> <span class="dv">200</span>; k <span class="ot">&lt;-</span> <span class="dv">1</span></span>
+<span id="cb22-2"><a href="pd-fe.html#cb22-2" tabindex="-1"></a>m_dd <span class="ot">&lt;-</span> <span class="fu">lm</span>(y_dd <span class="sc">~</span> x_dd <span class="sc">-</span> <span class="dv">1</span>, <span class="at">data =</span> farms)</span>
+<span id="cb22-3"><a href="pd-fe.html#cb22-3" tabindex="-1"></a></span>
+<span id="cb22-4"><a href="pd-fe.html#cb22-4" tabindex="-1"></a>s2_naive     <span class="ot">&lt;-</span> <span class="fu">sum</span>(<span class="fu">resid</span>(m_dd)<span class="sc">^</span><span class="dv">2</span>) <span class="sc">/</span> (n <span class="sc">-</span> k)</span>
+<span id="cb22-5"><a href="pd-fe.html#cb22-5" tabindex="-1"></a>s2_corrected <span class="ot">&lt;-</span> <span class="fu">sum</span>(<span class="fu">resid</span>(m_dd)<span class="sc">^</span><span class="dv">2</span>) <span class="sc">/</span> (n <span class="sc">-</span> N <span class="sc">-</span> k)</span>
+<span id="cb22-6"><a href="pd-fe.html#cb22-6" tabindex="-1"></a></span>
+<span id="cb22-7"><a href="pd-fe.html#cb22-7" tabindex="-1"></a><span class="fu">round</span>(<span class="fu">c</span>(</span>
+<span id="cb22-8"><a href="pd-fe.html#cb22-8" tabindex="-1"></a>  <span class="at">se_from_lm_on_demeaned =</span> <span class="fu">coef</span>(<span class="fu">summary</span>(m_dd))[<span class="dv">1</span>, <span class="dv">2</span>],</span>
+<span id="cb22-9"><a href="pd-fe.html#cb22-9" tabindex="-1"></a>  <span class="at">se_correct_df          =</span> <span class="fu">sqrt</span>(s2_corrected <span class="sc">/</span> <span class="fu">sum</span>(farms<span class="sc">$</span>x_dd<span class="sc">^</span><span class="dv">2</span>)),</span>
+<span id="cb22-10"><a href="pd-fe.html#cb22-10" tabindex="-1"></a>  <span class="at">se_from_dummy_regression =</span> <span class="fu">coef</span>(<span class="fu">summary</span>(lsdv))[<span class="st">&quot;lfert&quot;</span>, <span class="dv">2</span>]), <span class="dv">5</span>)</span></code></pre></div>
+<pre><code>#&gt;   se_from_lm_on_demeaned            se_correct_df se_from_dummy_regression 
+#&gt;                  0.01883                  0.02105                  0.02105</code></pre>
+<p>The dummy-variable regression gets the degrees of freedom right automatically,
+since it knows it estimated 200 intercepts. A package’s fixed effects routine
+corrects for it as well. The correction matters most when <span class="math inline">\(T\)</span> is small: here it
+raises the standard error by about 12%, and with <span class="math inline">\(T = 2\)</span> the naive standard error
+would be too small by a factor of <span class="math inline">\(\sqrt{2}\)</span>.</p>
+</div>
+<div id="the-fit" class="section level3 unnumbered hasAnchor">
+<h3>The fit<a href="pd-fe.html#the-fit" class="anchor-section" aria-label="Anchor link to header"></a></h3>
+<p>Two <span class="math inline">\(R^2\)</span> figures can be reported, and they answer different questions.</p>
+<div class="sourceCode" id="cb24"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb24-1"><a href="pd-fe.html#cb24-1" tabindex="-1"></a>r2_within <span class="ot">&lt;-</span> <span class="fu">summary</span>(m_dd)<span class="sc">$</span>r.squared</span>
+<span id="cb24-2"><a href="pd-fe.html#cb24-2" tabindex="-1"></a>r2_lsdv   <span class="ot">&lt;-</span> <span class="fu">summary</span>(lsdv)<span class="sc">$</span>r.squared</span>
+<span id="cb24-3"><a href="pd-fe.html#cb24-3" tabindex="-1"></a><span class="fu">round</span>(<span class="fu">c</span>(<span class="at">within =</span> r2_within, <span class="at">with_dummies =</span> r2_lsdv), <span class="dv">3</span>)</span></code></pre></div>
+<pre><code>#&gt;       within with_dummies 
+#&gt;        0.196        0.847</code></pre>
+<p>The <strong>within <span class="math inline">\(R^2\)</span></strong> is the share of the <em>time variation</em> in <span class="math inline">\(y\)</span> explained by the
+time variation in <span class="math inline">\(x\)</span> — the fit of the demeaned equation. The <span class="math inline">\(R^2\)</span> of the dummy
+regression is far higher, because 200 farm dummies explain most of the
+variation between farms. That high number is not an achievement. It says that
+farms differ a lot, which we knew, and tells us nothing about how well
+fertiliser explains yield.</p>
+</div>
+<div id="the-farm-intercepts" class="section level3 unnumbered hasAnchor">
+<h3>The farm intercepts<a href="pd-fe.html#the-farm-intercepts" class="anchor-section" aria-label="Anchor link to header"></a></h3>
+<p>The unobserved effects themselves can be recovered, because <span class="math inline">\(a_i\)</span> is the part of
+the farm’s average yield that its average fertiliser does not explain:</p>
+<p><span class="math display">\[\hat{\alpha}_i = \bar{y}_i - \hat{\beta}_1^{FE}\,\bar{x}_i\]</span></p>
+<p>(These are the dummy coefficients of the LSDV regression. Packages that report an
+overall “intercept” after fixed effects usually report the average of the
+<span class="math inline">\(\hat{\alpha}_i\)</span>.)</p>
+<div class="sourceCode" id="cb26"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb26-1"><a href="pd-fe.html#cb26-1" tabindex="-1"></a>ybar <span class="ot">&lt;-</span> <span class="fu">tapply</span>(farms<span class="sc">$</span>lyield, farms<span class="sc">$</span>farm, mean)</span>
+<span id="cb26-2"><a href="pd-fe.html#cb26-2" tabindex="-1"></a>xbar <span class="ot">&lt;-</span> <span class="fu">tapply</span>(farms<span class="sc">$</span>lfert,  farms<span class="sc">$</span>farm, mean)</span>
+<span id="cb26-3"><a href="pd-fe.html#cb26-3" tabindex="-1"></a>ahat <span class="ot">&lt;-</span> ybar <span class="sc">-</span> fe_by_hand <span class="sc">*</span> xbar</span>
+<span id="cb26-4"><a href="pd-fe.html#cb26-4" tabindex="-1"></a></span>
+<span id="cb26-5"><a href="pd-fe.html#cb26-5" tabindex="-1"></a>truth <span class="ot">&lt;-</span> <span class="fu">tapply</span>(<span class="dv">2</span> <span class="sc">+</span> <span class="fl">0.20</span> <span class="sc">*</span> farms<span class="sc">$</span>canal <span class="sc">+</span> farms<span class="sc">$</span>soil, farms<span class="sc">$</span>farm, mean)</span>
+<span id="cb26-6"><a href="pd-fe.html#cb26-6" tabindex="-1"></a></span>
+<span id="cb26-7"><a href="pd-fe.html#cb26-7" tabindex="-1"></a><span class="fu">round</span>(<span class="fu">c</span>(<span class="at">correlation_with_truth =</span> <span class="fu">cor</span>(ahat, truth)), <span class="dv">3</span>)</span></code></pre></div>
+<pre><code>#&gt; correlation_with_truth 
+#&gt;                  0.969</code></pre>
+<p>The estimated intercepts track the true ones closely, but only closely. Each is
+based on just <span class="math inline">\(T = 5\)</span> observations, and unlike <span class="math inline">\(\hat{\beta}_1\)</span> they do <strong>not</strong>
+become reliable as we add farms: a new farm brings a new <span class="math inline">\(a_i\)</span> to be estimated,
+so no information about any one <span class="math inline">\(a_i\)</span> accumulates. Only a longer <span class="math inline">\(T\)</span> would help.
+That is why we treat <span class="math inline">\(a_i\)</span> as something to be removed, not as something to be
+estimated.</p>
+</div>
+<div id="what-the-transformation-throws-away" class="section level3 unnumbered hasAnchor">
+<h3>What the transformation throws away<a href="pd-fe.html#what-the-transformation-throws-away" class="anchor-section" aria-label="Anchor link to header"></a></h3>
+<p>Subtracting a unit’s average removes <span class="math inline">\(a_i\)</span>, but it removes <strong>anything else that
+is constant over time</strong> with it. <code>canal</code> — whether the farm lies on a canal — is
+observed, but it never changes for a given farm, so</p>
+<p><span class="math display">\[\ddot{canal}_{it} = canal_i - canal_i = 0 \quad \text{for every } i \text{ and } t\]</span></p>
+<div class="sourceCode" id="cb28"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb28-1"><a href="pd-fe.html#cb28-1" tabindex="-1"></a>farms<span class="sc">$</span>canal_dd <span class="ot">&lt;-</span> <span class="fu">demean</span>(farms<span class="sc">$</span>canal, farms<span class="sc">$</span>farm)</span>
+<span id="cb28-2"><a href="pd-fe.html#cb28-2" tabindex="-1"></a><span class="fu">range</span>(farms<span class="sc">$</span>canal_dd)</span></code></pre></div>
+<pre><code>#&gt; [1] 0 0</code></pre>
+<div class="sourceCode" id="cb30"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb30-1"><a href="pd-fe.html#cb30-1" tabindex="-1"></a><span class="fu">coef</span>(<span class="fu">lm</span>(y_dd <span class="sc">~</span> x_dd <span class="sc">+</span> canal_dd <span class="sc">-</span> <span class="dv">1</span>, <span class="at">data =</span> farms))</span></code></pre></div>
+<pre><code>#&gt;     x_dd canal_dd 
+#&gt;   0.2938       NA</code></pre>
+<p>The coefficient on <code>canal</code> is <code>NA</code>: R reports that the variable is a column of
+zeros and cannot be estimated. In the dummy regression the same thing is
+visible as perfect collinearity, because <code>canal</code> equals a combination of farm
+dummies.</p>
+<div class="watchout">
+<p><strong>The fixed effects estimator cannot estimate the effect of any variable that is
+constant over time.</strong> Gender, caste, a farm’s location, years of schooling in a
+panel of adults, a state’s colonial history, distance to a river: all are swept
+away along with <span class="math inline">\(a_i\)</span>. This is the price of the estimator’s main virtue. It
+cannot be paid back by a larger sample.</p>
+</div>
+<p>Two partial escapes are worth knowing.</p>
+<p>First, a time-constant variable can be <strong>interacted with year dummies</strong>. Years
+of schooling cannot enter, but “schooling × 2019” and “schooling × 2020” can,
+and their coefficients show how the return to schooling <em>in each year differs from
+the return in the base year</em>. Neither the base-year return nor any year’s
+return can be recovered, only the changes.</p>
+<p>Second, the <strong>correlated random effects</strong> approach later in this unit can
+estimate a coefficient on a time-constant variable while still allowing <span class="math inline">\(a_i\)</span> to
+be correlated with the time-varying regressors — under a stronger assumption
+about the time-constant variable.</p>
+<p>A related trap: if you include a full set of year dummies, you cannot estimate
+the effect of a variable whose change over time is the same for everyone.
+Experience in a panel of workers who are all employed in every year rises by
+exactly one every year. Its within variation is identical to a time trend, and
+a time trend is exactly what year dummies capture.</p>
+<div class="sourceCode" id="cb32"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb32-1"><a href="pd-fe.html#cb32-1" tabindex="-1"></a>farms<span class="sc">$</span>experience <span class="ot">&lt;-</span> farms<span class="sc">$</span>season <span class="sc">+</span> <span class="dv">5</span>      <span class="co"># every farm gains one season a year</span></span>
+<span id="cb32-2"><a href="pd-fe.html#cb32-2" tabindex="-1"></a></span>
+<span id="cb32-3"><a href="pd-fe.html#cb32-3" tabindex="-1"></a>with_years <span class="ot">&lt;-</span> <span class="fu">lm</span>(lyield <span class="sc">~</span> lfert <span class="sc">+</span> <span class="fu">factor</span>(season) <span class="sc">+</span> experience <span class="sc">+</span> <span class="fu">factor</span>(farm),</span>
+<span id="cb32-4"><a href="pd-fe.html#cb32-4" tabindex="-1"></a>                 <span class="at">data =</span> farms)</span>
+<span id="cb32-5"><a href="pd-fe.html#cb32-5" tabindex="-1"></a><span class="fu">coef</span>(with_years)[<span class="st">&quot;experience&quot;</span>]</span></code></pre></div>
+<pre><code>#&gt; experience 
+#&gt;         NA</code></pre>
+<p>Again <code>NA</code>. The farm effect absorbs how much experience a farm began with; after
+that, experience cannot be told apart from the season dummies.</p>
+</div>
+<div id="fixed-effects-or-first-differences" class="section level3 unnumbered hasAnchor">
+<h3>Fixed effects or first differences?<a href="pd-fe.html#fixed-effects-or-first-differences" class="anchor-section" aria-label="Anchor link to header"></a></h3>
+<p>Both estimators remove <span class="math inline">\(a_i\)</span>. When do they differ?</p>
+<p><strong>With two periods they are the same estimator</strong>, provided each is run properly:
+the first-difference regression needs an intercept (the change in the average
+outcome between the two periods), which in the fixed effects version appears as
+a dummy for the second period.</p>
+<div class="sourceCode" id="cb34"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb34-1"><a href="pd-fe.html#cb34-1" tabindex="-1"></a>two <span class="ot">&lt;-</span> <span class="fu">subset</span>(farms, season <span class="sc">&lt;=</span> <span class="dv">2</span>)</span>
+<span id="cb34-2"><a href="pd-fe.html#cb34-2" tabindex="-1"></a>two <span class="ot">&lt;-</span> two[<span class="fu">order</span>(two<span class="sc">$</span>farm, two<span class="sc">$</span>season), ]</span>
+<span id="cb34-3"><a href="pd-fe.html#cb34-3" tabindex="-1"></a></span>
+<span id="cb34-4"><a href="pd-fe.html#cb34-4" tabindex="-1"></a>dy <span class="ot">&lt;-</span> two<span class="sc">$</span>lyield[two<span class="sc">$</span>season <span class="sc">==</span> <span class="dv">2</span>] <span class="sc">-</span> two<span class="sc">$</span>lyield[two<span class="sc">$</span>season <span class="sc">==</span> <span class="dv">1</span>]</span>
+<span id="cb34-5"><a href="pd-fe.html#cb34-5" tabindex="-1"></a>dx <span class="ot">&lt;-</span> two<span class="sc">$</span>lfert [two<span class="sc">$</span>season <span class="sc">==</span> <span class="dv">2</span>] <span class="sc">-</span> two<span class="sc">$</span>lfert [two<span class="sc">$</span>season <span class="sc">==</span> <span class="dv">1</span>]</span>
+<span id="cb34-6"><a href="pd-fe.html#cb34-6" tabindex="-1"></a></span>
+<span id="cb34-7"><a href="pd-fe.html#cb34-7" tabindex="-1"></a>fd_t2 <span class="ot">&lt;-</span> <span class="fu">coef</span>(<span class="fu">lm</span>(dy <span class="sc">~</span> dx))[<span class="st">&quot;dx&quot;</span>]</span>
+<span id="cb34-8"><a href="pd-fe.html#cb34-8" tabindex="-1"></a>fe_t2 <span class="ot">&lt;-</span> <span class="fu">coef</span>(<span class="fu">lm</span>(lyield <span class="sc">~</span> lfert <span class="sc">+</span> <span class="fu">factor</span>(season) <span class="sc">+</span> <span class="fu">factor</span>(farm),</span>
+<span id="cb34-9"><a href="pd-fe.html#cb34-9" tabindex="-1"></a>                 <span class="at">data =</span> two))[<span class="st">&quot;lfert&quot;</span>]</span>
+<span id="cb34-10"><a href="pd-fe.html#cb34-10" tabindex="-1"></a><span class="fu">round</span>(<span class="fu">c</span>(<span class="at">first_difference =</span> <span class="fu">unname</span>(fd_t2), <span class="at">fixed_effects =</span> <span class="fu">unname</span>(fe_t2)), <span class="dv">6</span>)</span></code></pre></div>
+<pre><code>#&gt; first_difference    fixed_effects 
+#&gt;           0.3553           0.3553</code></pre>
+<p><strong>With three or more periods they differ</strong>, although both are consistent as <span class="math inline">\(N\)</span>
+grows. The choice turns on the idiosyncratic errors <span class="math inline">\(u_{it}\)</span>.</p>
+<div class="sourceCode" id="cb36"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb36-1"><a href="pd-fe.html#cb36-1" tabindex="-1"></a>farms <span class="ot">&lt;-</span> farms[<span class="fu">order</span>(farms<span class="sc">$</span>farm, farms<span class="sc">$</span>season), ]</span>
+<span id="cb36-2"><a href="pd-fe.html#cb36-2" tabindex="-1"></a>first_diff <span class="ot">&lt;-</span> <span class="cf">function</span>(v, g) <span class="fu">ave</span>(v, g, <span class="at">FUN =</span> <span class="cf">function</span>(z) <span class="fu">c</span>(<span class="cn">NA</span>, <span class="fu">diff</span>(z)))</span>
+<span id="cb36-3"><a href="pd-fe.html#cb36-3" tabindex="-1"></a>farms<span class="sc">$</span>dy <span class="ot">&lt;-</span> <span class="fu">first_diff</span>(farms<span class="sc">$</span>lyield, farms<span class="sc">$</span>farm)</span>
+<span id="cb36-4"><a href="pd-fe.html#cb36-4" tabindex="-1"></a>farms<span class="sc">$</span>dx <span class="ot">&lt;-</span> <span class="fu">first_diff</span>(farms<span class="sc">$</span>lfert,  farms<span class="sc">$</span>farm)</span>
+<span id="cb36-5"><a href="pd-fe.html#cb36-5" tabindex="-1"></a></span>
+<span id="cb36-6"><a href="pd-fe.html#cb36-6" tabindex="-1"></a>fd_t5 <span class="ot">&lt;-</span> <span class="fu">coef</span>(<span class="fu">lm</span>(dy <span class="sc">~</span> dx <span class="sc">-</span> <span class="dv">1</span>, <span class="at">data =</span> farms))[<span class="st">&quot;dx&quot;</span>]</span>
+<span id="cb36-7"><a href="pd-fe.html#cb36-7" tabindex="-1"></a><span class="fu">round</span>(<span class="fu">c</span>(<span class="at">first_difference =</span> <span class="fu">unname</span>(fd_t5), <span class="at">fixed_effects =</span> fe_by_hand), <span class="dv">4</span>)</span></code></pre></div>
+<pre><code>#&gt; first_difference    fixed_effects 
+#&gt;           0.2909           0.2938</code></pre>
+<ul>
+<li>If the <span class="math inline">\(u_{it}\)</span> are <strong>serially uncorrelated</strong> — a bad season now says nothing
+about the next — fixed effects is the more efficient estimator, and its standard
+errors are the ones to believe. This is the usual maintained assumption.</li>
+<li>If the <span class="math inline">\(u_{it}\)</span> are <strong>highly persistent</strong>, so that shocks accumulate like a
+random walk, then the <em>differences</em> <span class="math inline">\(\Delta u_{it}\)</span> are uncorrelated and first
+differencing is better.</li>
+<li>Nothing about the demeaned residuals tells you which holds, because they are
+not the <span class="math inline">\(u_{it}\)</span>. A test is available in the differenced equation.</li>
+</ul>
+<p>When the two estimators give very different answers it is worth reporting both
+and asking why.</p>
+</div>
+<div id="fixed-effects-and-measurement-error" class="section level3 unnumbered hasAnchor">
+<h3>Fixed effects and measurement error<a href="pd-fe.html#fixed-effects-and-measurement-error" class="anchor-section" aria-label="Anchor link to header"></a></h3>
+<p>The fixed effects estimator pays a price for working only with within variation.
+If <span class="math inline">\(x\)</span> is measured with error, the damage depends on how much of the true
+variation survives. Fertiliser use is recorded from memory; suppose each
+recorded value carries an error with standard deviation 0.4.</p>
+<div class="sourceCode" id="cb38"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb38-1"><a href="pd-fe.html#cb38-1" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">3</span>)</span>
+<span id="cb38-2"><a href="pd-fe.html#cb38-2" tabindex="-1"></a>one_rep <span class="ot">&lt;-</span> <span class="cf">function</span>() {</span>
+<span id="cb38-3"><a href="pd-fe.html#cb38-3" tabindex="-1"></a>  d <span class="ot">&lt;-</span> <span class="fu">make_panel</span>()</span>
+<span id="cb38-4"><a href="pd-fe.html#cb38-4" tabindex="-1"></a>  d<span class="sc">$</span>lfert_noisy <span class="ot">&lt;-</span> d<span class="sc">$</span>lfert <span class="sc">+</span> <span class="fu">rnorm</span>(<span class="fu">nrow</span>(d), <span class="at">sd =</span> <span class="fl">0.4</span>)</span>
+<span id="cb38-5"><a href="pd-fe.html#cb38-5" tabindex="-1"></a>  fe_slope <span class="ot">&lt;-</span> <span class="cf">function</span>(x) {</span>
+<span id="cb38-6"><a href="pd-fe.html#cb38-6" tabindex="-1"></a>    xd <span class="ot">&lt;-</span> <span class="fu">demean</span>(x, d<span class="sc">$</span>farm); yd <span class="ot">&lt;-</span> <span class="fu">demean</span>(d<span class="sc">$</span>lyield, d<span class="sc">$</span>farm)</span>
+<span id="cb38-7"><a href="pd-fe.html#cb38-7" tabindex="-1"></a>    <span class="fu">sum</span>(xd <span class="sc">*</span> yd) <span class="sc">/</span> <span class="fu">sum</span>(xd<span class="sc">^</span><span class="dv">2</span>)</span>
+<span id="cb38-8"><a href="pd-fe.html#cb38-8" tabindex="-1"></a>  }</span>
+<span id="cb38-9"><a href="pd-fe.html#cb38-9" tabindex="-1"></a>  <span class="fu">c</span>(<span class="at">clean =</span> <span class="fu">fe_slope</span>(d<span class="sc">$</span>lfert), <span class="at">noisy =</span> <span class="fu">fe_slope</span>(d<span class="sc">$</span>lfert_noisy))</span>
+<span id="cb38-10"><a href="pd-fe.html#cb38-10" tabindex="-1"></a>}</span>
+<span id="cb38-11"><a href="pd-fe.html#cb38-11" tabindex="-1"></a><span class="fu">rowMeans</span>(<span class="fu">replicate</span>(<span class="dv">300</span>, <span class="fu">one_rep</span>()))</span></code></pre></div>
+<pre><code>#&gt;  clean  noisy 
+#&gt; 0.2983 0.1823</code></pre>
+<p>A noise standard deviation of 0.4 is a modest part of the <em>overall</em> variation in
+fertiliser (standard deviation about 0.8). But a large part of that overall
+variation is <em>between</em> farms, which fixed effects discards. What remains —
+the within variation — is smaller, so the same noise is a larger share of it
+and attenuates the slope more. The estimate falls from 0.30 to about 0.18.</p>
+<div class="watchout">
+<p>Removing the unobserved effect by differencing out the between variation makes
+the problem of <strong>classical measurement error worse</strong>, not better. Panel methods
+that remove bias from one source can amplify it from another. If <span class="math inline">\(x\)</span> is noisy
+and mostly persistent, a fixed effects estimate may be biased towards zero.</p>
+</div>
+</div>
+<div id="unbalanced-panels-and-attrition" class="section level3 unnumbered hasAnchor">
+<h3>Unbalanced panels and attrition<a href="pd-fe.html#unbalanced-panels-and-attrition" class="anchor-section" aria-label="Anchor link to header"></a></h3>
+<p>Real panels often have gaps: some units are missing in some periods. Fixed
+effects handles this without difficulty. Each unit’s mean is taken over <strong>its
+own</strong> periods, one degree of freedom is lost per unit, and the rest is unchanged.</p>
+<div class="sourceCode" id="cb40"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb40-1"><a href="pd-fe.html#cb40-1" tabindex="-1"></a>unbal <span class="ot">&lt;-</span> farms[<span class="sc">!</span>(farms<span class="sc">$</span>farm <span class="sc">%in%</span> <span class="dv">1</span><span class="sc">:</span><span class="dv">10</span> <span class="sc">&amp;</span> farms<span class="sc">$</span>season <span class="sc">&gt;</span> <span class="dv">1</span>), ]   <span class="co"># 10 farms seen once</span></span>
+<span id="cb40-2"><a href="pd-fe.html#cb40-2" tabindex="-1"></a><span class="fu">table</span>(<span class="at">Periods_observed =</span> <span class="fu">table</span>(unbal<span class="sc">$</span>farm))</span></code></pre></div>
+<pre><code>#&gt; Periods_observed
+#&gt;   1   5 
+#&gt;  10 190</code></pre>
+<p>A unit observed only <strong>once</strong> plays no role at all. Its demeaned <span class="math inline">\(x\)</span> and <span class="math inline">\(y\)</span> are
+exactly zero. In this panel ten farms contribute nothing to the fixed effects
+estimate, although they remain in the data.</p>
+<p>The harder question is <em>why</em> the panel is unbalanced. Suppose farms disappear
+from the survey.</p>
+<ul>
+<li>If a farm drops out for reasons related to <span class="math inline">\(a_i\)</span> — farms on poor soil are more
+likely to be lost to follow-up — fixed effects is <strong>still fine</strong>, because <span class="math inline">\(a_i\)</span>
+is removed from the estimating equation anyway. This is a real advantage over
+methods that need <span class="math inline">\(a_i\)</span> to be uncorrelated with everything.</li>
+<li>If the farm drops out for reasons related to the <strong>idiosyncratic error</strong>
+<span class="math inline">\(u_{it}\)</span> — farms are lost precisely because a bad season ruined them — the
+remaining sample is selected on the outcome, and the estimates are biased.</li>
+</ul>
+</div>
+<div id="inference" class="section level3 unnumbered hasAnchor">
+<h3>Inference<a href="pd-fe.html#inference" class="anchor-section" aria-label="Anchor link to header"></a></h3>
+<p>Fixed effects standard errors assume <span class="math inline">\(u_{it}\)</span> is homoskedastic and serially
+uncorrelated. Neither is safe to assume, and both are easy to relax by
+clustering on the unit, exactly as for pooled OLS.</p>
+<div class="sourceCode" id="cb42"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb42-1"><a href="pd-fe.html#cb42-1" tabindex="-1"></a><span class="fu">c</span>(<span class="at">classical =</span> <span class="fu">coef</span>(<span class="fu">summary</span>(lsdv))[<span class="st">&quot;lfert&quot;</span>, <span class="dv">2</span>],</span>
+<span id="cb42-2"><a href="pd-fe.html#cb42-2" tabindex="-1"></a>  <span class="at">clustered =</span> <span class="fu">cluster_se</span>(lsdv, farms<span class="sc">$</span>farm)[<span class="st">&quot;lfert&quot;</span>])</span></code></pre></div>
+<pre><code>#&gt;       classical clustered.lfert 
+#&gt;         0.02105         0.02197</code></pre>
+<p>Cluster whenever the unit is observed repeatedly. With few units — say, fewer
+than about twenty states — cluster-robust standard errors themselves become
+unreliable, and a long <span class="math inline">\(T\)</span> with small <span class="math inline">\(N\)</span> raises further difficulties not
+discussed here.</p>
+</div>
+<div id="what-to-remember-about-fixed-effects" class="section level3 unnumbered hasAnchor">
+<h3>What to remember about fixed effects<a href="pd-fe.html#what-to-remember-about-fixed-effects" class="anchor-section" aria-label="Anchor link to header"></a></h3>
+<div class="keyidea">
+<ul>
+<li>The estimator <strong>demeans</strong> each unit’s data and runs OLS: the unobserved effect
+<span class="math inline">\(a_i\)</span> and every other time-constant variable disappear.</li>
+<li>It permits <strong>any</strong> correlation between <span class="math inline">\(a_i\)</span> and the explanatory variables. It
+needs <em>strict exogeneity</em> of the time-varying errors.</li>
+<li>It is identical to OLS with a dummy for each unit; the demeaned version just
+avoids estimating the dummies. Degrees of freedom are <span class="math inline">\(N(T-1) - k\)</span>.</li>
+<li>It uses <strong>only within variation</strong>. Units that never vary, and variables that
+never vary, contribute nothing.</li>
+<li>With <span class="math inline">\(T = 2\)</span> it equals first differencing; with <span class="math inline">\(T \ge 3\)</span> the two differ, and
+fixed effects is preferred when <span class="math inline">\(u_{it}\)</span> is not highly persistent.</li>
+<li>It is <strong>not</strong> a cure for omitted variables that <em>change</em> over time, and it
+can aggravate measurement error.</li>
+</ul>
+</div>
+</div>
+<div id="the-between-estimator" class="section level3 unnumbered hasAnchor">
+<h3>The between estimator<a href="pd-fe.html#the-between-estimator" class="anchor-section" aria-label="Anchor link to header"></a></h3>
+<p>For completeness, the opposite operation: regress unit <strong>averages</strong> on unit
+averages and use only between variation.</p>
+<p><span class="math display">\[\bar{y}_i = \beta_0 + \beta_1 \bar{x}_i + (a_i + \bar{u}_i)\]</span></p>
+<div class="sourceCode" id="cb44"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb44-1"><a href="pd-fe.html#cb44-1" tabindex="-1"></a>unit <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">ybar =</span> <span class="fu">as.numeric</span>(ybar), <span class="at">xbar =</span> <span class="fu">as.numeric</span>(xbar))</span>
+<span id="cb44-2"><a href="pd-fe.html#cb44-2" tabindex="-1"></a>between <span class="ot">&lt;-</span> <span class="fu">coef</span>(<span class="fu">lm</span>(ybar <span class="sc">~</span> xbar, <span class="at">data =</span> unit))[<span class="st">&quot;xbar&quot;</span>]</span>
+<span id="cb44-3"><a href="pd-fe.html#cb44-3" tabindex="-1"></a><span class="fu">round</span>(<span class="fu">c</span>(<span class="at">between =</span> <span class="fu">unname</span>(between), <span class="at">within =</span> fe_by_hand, <span class="at">truth =</span> <span class="fl">0.30</span>), <span class="dv">3</span>)</span></code></pre></div>
+<pre><code>#&gt; between  within   truth 
+#&gt;   0.648   0.294   0.300</code></pre>
+<p>The between estimate is far from the truth, because <span class="math inline">\(a_i\)</span> is correlated with
+<span class="math inline">\(\bar{x}_i\)</span>. If <span class="math inline">\(a_i\)</span> is related to <span class="math inline">\(x\)</span>, the between estimator is biased. It is
+mainly useful as a building block, as the next sections show.</p>
+</div>
+</div>
+<script>
+// Solutions are written as plain fenced divs in the source, so the PDF edition
+// can typeset them as boxes. On the web they should stay hidden until asked
+// for, so wrap each one in a <details> here.
+document.addEventListener("DOMContentLoaded", function () {
+  document.querySelectorAll("div.answer").forEach(function (div) {
+    var d = document.createElement("details");
+    d.className = "answer";
+    var s = document.createElement("summary");
+    s.textContent = "Show the solution";
+    d.appendChild(s);
+    while (div.firstChild) d.appendChild(div.firstChild);
+    div.parentNode.replaceChild(d, div);
+  });
+});
+</script>
+            </section>
+
+          </div>
+        </div>
+      </div>
+<a href="pd-pooled.html" class="navigation navigation-prev " aria-label="Previous page"><i class="fa fa-angle-left"></i></a>
+<a href="pd-re.html" class="navigation navigation-next " aria-label="Next page"><i class="fa fa-angle-right"></i></a>
+    </div>
+  </div>
+<script src="libs/gitbook-2.6.7/js/app.min.js"></script>
+<script src="libs/gitbook-2.6.7/js/clipboard.min.js"></script>
+<script src="libs/gitbook-2.6.7/js/plugin-search.js"></script>
+<script src="libs/gitbook-2.6.7/js/plugin-sharing.js"></script>
+<script src="libs/gitbook-2.6.7/js/plugin-fontsettings.js"></script>
+<script src="libs/gitbook-2.6.7/js/plugin-bookdown.js"></script>
+<script src="libs/gitbook-2.6.7/js/jquery.highlight.js"></script>
+<script src="libs/gitbook-2.6.7/js/plugin-clipboard.js"></script>
+<script>
+gitbook.require(["gitbook"], function(gitbook) {
+gitbook.start({
+  "sharing": {
+    "github": true,
+    "facebook": false,
+    "twitter": false,
+    "linkedin": false,
+    "weibo": false,
+    "instapaper": false,
+    "vk": false,
+    "whatsapp": false,
+    "all": false
+  },
+  "fontsettings": {
+    "theme": "white",
+    "family": "sans",
+    "size": 2
+  },
+  "edit": {
+    "link": "https://github.com/kedarkulkarni1991/stats-econometrics-r/edit/main/vol3/01-panel-data.Rmd",
+    "text": "Edit"
+  },
+  "history": {
+    "link": null,
+    "text": null
+  },
+  "view": {
+    "link": null,
+    "text": null
+  },
+  "download": ["stats-vol3.pdf"],
+  "search": {
+    "engine": "fuse",
+    "options": null
+  },
+  "toc": {
+    "collapse": "subsection",
+    "scroll_highlight": true
+  },
+  "toolbar": {
+    "position": "fixed"
+  },
+  "info": false
+});
+});
+</script>
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    var src = "true";
+    if (src === "" || src === "true") src = "https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.9/latest.js?config=TeX-MML-AM_CHTML";
+    if (location.protocol !== "file:")
+      if (/^https?:/.test(src))
+        src = src.replace(/^https?:/, '');
+    script.src = src;
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+</body>
+
+</html>

@@ -1,0 +1,23 @@
+book_filename: "stats-vol4"
+output_dir: "../docs/vol4"
+delete_merged_file: true
+new_session: false
+
+# Volume 4 of four. UNDER CONSTRUCTION. Two goals that are not estimation:
+# recovering a causal effect from data we did not design, and predicting well
+# out of sample. The causal chapters come first; Chapters 1-7 below are the
+# statistical learning sequence and will be renumbered once they arrive.
+rmd_files:
+  - "index.Rmd"
+  - "01-statistical-learning.Rmd"
+  - "02-model-accuracy.Rmd"
+  - "03-cross-validation.Rmd"
+  - "04-classification.Rmd"
+  - "05-regularization.Rmd"
+  - "06-trees.Rmd"
+  - "07-unsupervised-learning.Rmd"
+
+language:
+  ui:
+    chapter_name: "Chapter "
+    appendix_name: "Appendix "

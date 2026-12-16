@@ -1,0 +1,610 @@
+# Unsupervised Learning: Structure Without an Outcome {#unsupervised}
+
+```{r setup-18, include = FALSE}
+source("../_common.R")
+library(ggplot2)
+```
+
+Every method in this book has had an outcome variable. A wage to explain, a
+yield to predict, an unemployment status to classify. We always had a $y$, and
+success meant getting closer to it.
+
+This unit has no $y$.
+
+We have a set of variables and nothing to predict with them. The question is no
+longer "what explains $y$?" but something vaguer and, in some ways, harder:
+**is there structure here at all?**
+
+Two kinds of structure concern us.
+
+- Are the variables really measuring as many different things as there are
+  columns? That is **principal components analysis**.
+- Do the observations fall into natural groups? That is **clustering**.
+
+::: {.watchout}
+Unsupervised learning has no test set, because there is nothing to test against.
+That makes it exploratory. It is a way of generating hypotheses about data, not
+of confirming them — and its results are much easier to over-interpret than
+anything else in this book.
+:::
+
+## The data {#un-data}
+
+We return to the housing data from [Volume II, Unit 8](../vol2/multiple-regression.html): 142
+properties, each with seven characteristics.
+
+```{r un-load}
+housing <- read.csv("../data/housing-prices.csv")
+vars    <- c("rooms", "area", "land", "baths", "dist", "highway", "age")
+
+round(sapply(housing[, vars], function(z) c(mean = mean(z), sd = sd(z))), 1)
+```
+
+Notice the scales, because they will matter enormously in a moment. Plot size
+is measured in tens of thousands of square feet; bathrooms are counted in ones.
+
+We deliberately leave `price` out. We will cluster houses on their
+characteristics, and then look at price afterwards as a check on whether the
+groups mean anything.
+
+## Why seven variables may not be seven things {#un-why}
+
+Look at how these characteristics move together.
+
+```{r un-cor}
+round(cor(housing[, vars]), 2)
+```
+
+Houses with more rooms have more floor area and more bathrooms. Properties far
+from the centre are also far from the highway (a correlation of 0.89 — these two
+columns are nearly the same column). Older houses are smaller and have fewer
+bathrooms.
+
+Seven columns, but far fewer than seven independent ideas. If much of the
+variation can be captured by two or three combinations, we could plot the data,
+summarise it, and perhaps understand it.
+
+That is what principal components analysis does.
+
+## Principal components analysis {#un-pca}
+
+PCA finds a new set of variables — **components** — which are combinations of
+the original ones, chosen so that:
+
+1. the first component captures as much variation as possible,
+2. the second captures as much of what is left as possible, and is uncorrelated
+   with the first,
+3. and so on.
+
+Formally, the first principal component is the normalised linear combination
+
+$$Z_1 = \phi_{11}X_1 + \phi_{21}X_2 + \cdots + \phi_{p1}X_p$$
+
+with the largest variance, subject to $\sum_j \phi_{j1}^2 = 1$. The weights
+$\phi_{j1}$ are the **loadings**, and they tell us what the component means.
+
+::: {.intuition}
+Think of a cloud of points in seven dimensions. The first principal component is
+the direction through that cloud along which the points are most spread out. The
+second is the most-spread-out direction among those at right angles to the
+first. PCA rotates the axes to line up with the data's own shape.
+:::
+
+### Scaling first, and why {-}
+
+Before computing anything, consider what happens if we do not standardise.
+
+```{r un-unscaled}
+pca_unscaled <- prcomp(housing[, vars], scale. = FALSE)
+
+round(pca_unscaled$rotation[, 1], 4)
+round(pca_unscaled$sdev[1]^2 / sum(pca_unscaled$sdev^2), 4)
+```
+
+The first component loads `r round(prcomp(housing[, c("rooms","area","land","baths","dist","highway","age")], scale. = FALSE)$rotation["land", 1], 3)`
+on plot size and essentially nothing on anything else, and it "explains" over
+99% of the variance.
+
+This is not a discovery. PCA maximises variance, and `land` has a standard
+deviation of about 18,000 while `baths` has one of about 0.8. The first
+component is plot size because plot size is measured in the largest numbers. Had
+we recorded land in acres instead of square feet, a different component would
+have emerged — from the same houses.
+
+::: {.watchout}
+**Always standardise before PCA**, unless your variables are genuinely in the
+same units. Otherwise you are not discovering structure; you are discovering
+which variable has the biggest units.
+:::
+
+### Done properly {-}
+
+```{r un-pca}
+pca <- prcomp(housing[, vars], scale. = TRUE)
+
+round(pca$rotation[, 1:3], 3)
+```
+
+Now read the loadings, which is the real skill here.
+
+**PC1** has positive loadings on rooms, area, land, baths, distance and highway,
+and a negative loading on age. A house scoring high on PC1 is big, new, and on a
+large plot. This is a general "size and newness" axis — essentially desirability.
+
+**PC2** separates land, distance and highway (positive) from rooms, area and
+baths (negative). A house scoring high on PC2 sits far out on a large plot but is
+not itself large. A house scoring low is a big house close to the centre. This is
+a **location-versus-structure** axis, and it is a genuinely useful distinction
+that no single original variable captures.
+
+### How many components? {-}
+
+```{r un-pve}
+pve <- pca$sdev^2 / sum(pca$sdev^2)
+
+round(rbind(PVE = pve, cumulative = cumsum(pve)), 4)
+```
+
+The first component accounts for about 54% of the variance and the second for
+about 19%, so two components carry roughly 73% of everything in the seven
+columns.
+
+```{r un-scree, fig.cap = "Scree plot. Bars show each component's share of variance; the line shows the running total.", fig.height = 4}
+scree <- data.frame(PC = seq_along(pve), PVE = pve, cum = cumsum(pve))
+
+ggplot(scree, aes(PC)) +
+  geom_col(aes(y = PVE), fill = book_palette$fill, colour = book_palette$soft) +
+  geom_line(aes(y = cum), colour = book_palette$reject, linewidth = 0.9) +
+  geom_point(aes(y = cum), colour = book_palette$reject, size = 2) +
+  scale_x_continuous(breaks = seq_along(pve)) +
+  labs(x = "Principal component", y = NULL,
+       title = "How much does each component explain?") +
+  theme_book()
+```
+
+There is no test for the right number of components, because there is no
+outcome to be right about. The usual practice is to look for an "elbow" in the
+scree plot and keep the components before it — here, two.
+
+```{r un-biplot, fig.cap = "Houses in the plane of the first two components. Arrows show how the original variables load.", fig.height = 5.4, out.width = "85%"}
+scores <- as.data.frame(pca$x[, 1:2])
+loads  <- as.data.frame(pca$rotation[, 1:2]) * 3.2
+loads$var <- rownames(loads)
+
+ggplot(scores, aes(PC1, PC2)) +
+  geom_hline(yintercept = 0, colour = "grey88") +
+  geom_vline(xintercept = 0, colour = "grey88") +
+  geom_point(colour = book_palette$accent, alpha = 0.55, size = 1.8) +
+  geom_segment(data = loads, aes(x = 0, y = 0, xend = PC1, yend = PC2),
+               arrow = arrow(length = unit(0.02, "npc")),
+               colour = book_palette$reject) +
+  geom_text(data = loads, aes(label = var), colour = book_palette$reject,
+            size = 3.6, vjust = -0.6, fontface = "bold") +
+  labs(x = sprintf("PC1  (%.1f%% of variance)", 100 * pve[1]),
+       y = sprintf("PC2  (%.1f%% of variance)", 100 * pve[2]),
+       title = "Seven variables, two dimensions") +
+  theme_book()
+```
+
+Variables whose arrows point the same way are telling a similar story. `dist`
+and `highway` point almost identically, confirming the 0.89 correlation. `age`
+points opposite to `baths` and `area`: old houses are small and have fewer
+bathrooms.
+
+## Clustering: do the houses fall into groups? {#un-clustering}
+
+PCA looked for structure among the **variables**. Clustering looks for structure
+among the **observations**.
+
+### K-means {#un-kmeans}
+
+K-means splits the data into $K$ non-overlapping groups, chosen so that
+observations within a group are as similar as possible. Formally it minimises
+the total within-cluster variation
+
+$$\sum_{k=1}^{K} \frac{1}{|C_k|}\sum_{i, i' \in C_k}\sum_{j=1}^{p}(x_{ij} - x_{i'j})^2,$$
+
+and the algorithm is disarmingly simple:
+
+1. Assign every observation at random to one of $K$ clusters.
+2. Compute each cluster's centroid (the mean of its members).
+3. Reassign every observation to the nearest centroid.
+4. Repeat 2 and 3 until nothing moves.
+
+### Does it work? Build a world and find out {-}
+
+Before trusting it on real data, we check it on data whose structure we built
+ourselves — the same strategy [Volume III, Chapter 1](../vol3/panel-data.html) used for fixed effects.
+
+```{r un-sim}
+set.seed(42)
+ng <- 60
+
+sim <- data.frame(
+  x = c(rnorm(ng, 0, 1), rnorm(ng, 4.5, 1), rnorm(ng, 2, 1)),
+  y = c(rnorm(ng, 0, 1), rnorm(ng, 0.5, 1), rnorm(ng, 4.5, 1)),
+  truth = factor(rep(c("A", "B", "C"), each = ng))
+)
+
+set.seed(1)
+km3 <- kmeans(sim[, c("x", "y")], centers = 3, nstart = 20)
+
+table(truth = sim$truth, cluster = km3$cluster)
+```
+
+Every group is recovered almost exactly — one observation out of 180 is placed
+in the wrong group. When the groups are genuinely there and well separated,
+K-means finds them.
+
+```{r un-simplot, fig.cap = "Left: the groups we built. Right: the groups K-means found, knowing nothing about them.", fig.height = 3.8}
+plot_df <- rbind(
+  data.frame(sim[, c("x", "y")], g = sim$truth,            panel = "The truth"),
+  data.frame(sim[, c("x", "y")], g = factor(km3$cluster),  panel = "K-means, K = 3"))
+plot_df$panel <- factor(plot_df$panel, levels = c("The truth", "K-means, K = 3"))
+
+ggplot(plot_df, aes(x, y, colour = g)) +
+  geom_point(size = 1.6, alpha = 0.85) +
+  facet_wrap(~panel) +
+  scale_colour_brewer(palette = "Dark2") +
+  labs(title = "K-means recovers groups that are really there") +
+  theme_book() +
+  theme(legend.position = "none")
+```
+
+### Two traps {#un-traps}
+
+**Trap one: the algorithm can get stuck.** K-means minimises a quantity with
+many local minima, so where it ends up depends on where it started. The `nstart`
+argument runs it repeatedly from different random starts and keeps the best.
+
+```{r un-nstart}
+for (K in c(3, 5)) {
+  single <- sapply(1:20, function(s) {
+    set.seed(s); kmeans(sim[, c("x", "y")], centers = K, nstart = 1)$tot.withinss
+  })
+  set.seed(1)
+  many <- kmeans(sim[, c("x", "y")], centers = K, nstart = 20)$tot.withinss
+  cat(sprintf("K = %d: %2d distinct answers from 20 single starts | best %.1f, worst %.1f | nstart=20 gives %.1f\n",
+              K, length(unique(round(single, 4))), min(single), max(single), many))
+}
+```
+
+With three well-separated groups it never matters. With $K = 5$ it matters a
+great deal: twenty different starting points give many different answers, the
+worst roughly 20% worse than the best, and running from twenty starts beats
+every single one of them.
+
+::: {.watchout}
+Always set `nstart` to at least 20. The default of 1 can hand you a bad solution
+with no warning that a better one exists.
+:::
+
+**Trap two — and this is the one to remember.** K-means always returns clusters.
+Always. Even when there are none.
+
+```{r un-noise, fig.cap = "There are no groups in this data. K-means reports three regardless.", fig.height = 3.8, fig.width = 5, out.width = "62%"}
+set.seed(99)
+noise <- data.frame(x = rnorm(180), y = rnorm(180))
+
+set.seed(1)
+km_noise <- kmeans(noise, centers = 3, nstart = 20)
+km_noise$size
+
+ggplot(cbind(noise, cluster = factor(km_noise$cluster)),
+       aes(x, y, colour = cluster)) +
+  geom_point(size = 1.6, alpha = 0.85) +
+  scale_colour_brewer(palette = "Dark2") +
+  labs(title = "Three clusters, found in pure noise") +
+  theme_book() +
+  theme(legend.position = "none")
+```
+
+That data was drawn from a single bivariate normal distribution. There is no
+group structure whatsoever. K-means partitions it into three tidy, plausible,
+entirely meaningless clusters — and will report cluster means, sizes and a
+within-cluster sum of squares for them, exactly as it did for the real groups.
+
+::: {.keyidea}
+A clustering algorithm cannot tell you whether clusters exist. It can only tell
+you where it would put the boundaries **if** they did. The judgement about
+whether the groups are real is yours, and it has to come from outside the
+algorithm.
+:::
+
+### Choosing K {-}
+
+```{r un-elbow, fig.cap = "Within-cluster variation against K. The sharp improvement stops after three.", fig.height = 3.8}
+wss <- sapply(1:8, function(k) {
+  set.seed(1); kmeans(sim[, c("x", "y")], centers = k, nstart = 20)$tot.withinss
+})
+
+ggplot(data.frame(K = 1:8, wss = wss), aes(K, wss)) +
+  geom_vline(xintercept = 3, linetype = "dashed", colour = book_palette$reject) +
+  geom_line(colour = book_palette$ink) +
+  geom_point(size = 2.2, colour = book_palette$accent) +
+  scale_x_continuous(breaks = 1:8) +
+  labs(x = "Number of clusters K", y = "Total within-cluster sum of squares",
+       title = "The elbow sits at K = 3") +
+  theme_book()
+```
+
+Within-cluster variation always falls as $K$ rises — at $K = n$ every
+observation is its own cluster and the total is zero. So we cannot simply
+minimise it. We look instead for the **elbow**, the point after which extra
+clusters stop buying much. Here the drop from 2 to 3 is large and the drop from
+3 to 4 is small, which points at three — the number we simulated.
+
+This is a judgement call, not a test, and reasonable people reading the same
+plot will sometimes disagree.
+
+## Hierarchical clustering {#un-hclust}
+
+K-means requires you to choose $K$ in advance. **Hierarchical clustering** does
+not. It starts with every observation as its own cluster and repeatedly merges
+the two closest, until everything is joined. The result is a tree.
+
+```{r un-dendro, fig.cap = "Dendrogram of the houses. Cutting at a given height yields a set of clusters; the boxes show a cut into three.", fig.height = 4.6}
+hc <- hclust(dist(scale(housing[, vars])), method = "complete")
+
+plot(hc, main = "Houses clustered on their characteristics",
+     xlab = "", sub = "", labels = FALSE, hang = -1)
+rect.hclust(hc, k = 3, border = book_palette$reject)
+```
+
+Read it from the bottom. Each leaf is a house; houses joined low down are very
+similar; the height of a join measures how different the merged groups were. To
+obtain clusters, cut the tree at a chosen height.
+
+```{r un-cut}
+groups <- cutree(hc, k = 3)
+table(groups)
+
+round(aggregate(housing[, vars], list(cluster = groups), mean)[, -1], 1)
+```
+
+The three groups are interpretable. One contains smaller, older, cheaper houses
+on modest plots. The second contains large, new houses on big plots further out.
+The third contains just two houses, both enormous and over a century old.
+
+That two-house cluster is worth pausing on. Hierarchical clustering readily
+isolates outliers into tiny clusters of their own. That is sometimes exactly
+what you want — those two houses really are unlike everything else — and
+sometimes it is a nuisance that eats one of your three groups.
+
+### Did the grouping find anything real? {-}
+
+We clustered on characteristics alone and never showed the algorithm the price.
+So price is an independent check.
+
+```{r un-check}
+round(tapply(housing$price, groups, mean))
+```
+
+The groups differ substantially in average price, which is mild evidence that
+the partition is picking up something real rather than arbitrary. This is the
+closest unsupervised learning gets to validation: find the structure using some
+variables, then see whether it predicts a variable you held back.
+
+### Linkage changes the answer {-}
+
+The method for measuring the distance between two *clusters* is called the
+**linkage**, and it is a real choice with real consequences.
+
+```{r un-linkage}
+sizes <- function(method)
+  table(cutree(hclust(dist(scale(housing[, vars])), method = method), k = 3))
+
+list(complete = sizes("complete"),
+     average  = sizes("average"),
+     single   = sizes("single"))
+```
+
+Look at how badly these disagree. Complete linkage — which measures the
+distance between two clusters by their **furthest** pair — gives the usable
+44/96/2 split we interpreted above. Single linkage, which uses the **closest**
+pair, puts 140 of the 142 houses in one cluster and isolates two singletons.
+Average linkage is barely better here, at 139/2/1.
+
+Single linkage's behaviour is a well-known pathology called **chaining**: two
+genuinely different groups get merged because a few intermediate observations
+form a bridge between them, so the clusters grow by stepping-stones rather than
+by real similarity. What this example shows is that average linkage is not
+automatically immune.
+
+::: {.watchout}
+Linkage is not a technical detail to leave at the default. On this data, two of
+the three common choices return a partition with no usable structure at all. If
+you report clusters, report the linkage — and look at what the alternatives
+would have given you.
+:::
+
+## The honest summary of this unit {#un-honest}
+
+Unsupervised learning is genuinely useful and genuinely dangerous, and the
+danger is of a kind this book has not met before.
+
+In every earlier unit there was a right answer we could be scored against. A
+model either predicted the test set well or it did not. Here there is no test
+set, no $y$, and no score — so there is nothing to stop a satisfying but
+meaningless result.
+
+::: {.keyidea}
+Unsupervised methods always produce output. PCA always returns components, and
+K-means always returns clusters, whether or not any structure exists. The output
+is a **hypothesis to investigate**, never a finding to report.
+:::
+
+Three practical rules follow.
+
+1. **Standardise**, unless the variables share units.
+2. **Validate from outside** wherever you can — against a variable you withheld,
+   against a later sample, against what people who know the subject expect.
+3. **Report your choices.** The number of components, the number of clusters,
+   the linkage, the scaling: every one changes the answer, and a reader who is
+   not told cannot judge the result.
+
+## Summary {#un-summary}
+
+- Unsupervised learning has **no outcome variable** and therefore no test error.
+  It is exploratory.
+- **PCA** builds uncorrelated combinations of the variables, ordered by how much
+  variance they capture. **Loadings** say what a component means; the
+  **proportion of variance explained** says how much it is worth.
+- PCA on unstandardised data returns the variable with the largest units. On the
+  housing data, the unscaled first component was plot size and nothing else.
+- **K-means** partitions observations into $K$ groups. It recovers real groups
+  well, needs `nstart` of at least 20 to avoid local minima, and **will
+  partition pure noise** without complaint.
+- $K$ is chosen by judgement, usually from an elbow in within-cluster variation.
+- **Hierarchical clustering** needs no $K$ in advance and produces a dendrogram
+  that can be cut at any height. Linkage matters: single linkage chains.
+- Because there is no right answer, the only real defences are standardising,
+  validating against held-back information, and reporting every choice made.
+
+## Practice problems {#un-practice}
+
+::: {.yourturn}
+Work each one before opening the solution. The
+[question bank](#un-question-bank) that follows has no answers.
+:::
+
+### Numerical problems {-}
+
+**18.1** A PCA on five standardised variables returns component standard
+deviations $1.9, 1.1, 0.7, 0.5, 0.3$.
+
+i. What is the proportion of variance explained by the first component?
+ii. How many components are needed to exceed 80%?
+iii. What do the five variances sum to, and why?
+
+::: {.answer}
+Variances are $3.61, 1.21, 0.49, 0.25, 0.09$, summing to $5.65$.
+
+**(i)** $3.61/5.65 = 0.639$.
+
+**(ii)** Cumulative: $0.639$, $0.853$. **Two** components.
+
+**(iii)** For standardised variables the total variance equals the number of
+variables, so the sum should be 5. Here it is 5.65, so the figures quoted have
+been rounded — a useful consistency check to perform on any PCA output you are
+handed.
+:::
+
+**18.2** K-means is run with $K = 4$ on 200 observations, and the total
+within-cluster sum of squares is 1,250. It is run again with $K = 5$ and gives
+1,900.
+
+i. Is this possible?
+ii. What is the likely explanation?
+
+::: {.answer}
+**(i)** Not if both runs found their optimum. The minimised within-cluster sum
+of squares cannot rise when $K$ increases, since any $K = 4$ solution can be
+improved by splitting a cluster.
+
+**(ii)** The $K = 5$ run got stuck in a local minimum — almost certainly
+`nstart = 1`. Re-run with `nstart = 20`.
+:::
+
+### Concept checks {-}
+
+**18.3** Why can we not use cross-validation to choose the number of clusters,
+as we chose $\lambda$ in Unit \@ref(regularization)?
+
+::: {.answer}
+Cross-validation compares predictions against held-out **outcomes**. In
+clustering there is no outcome: nothing in the held-out data says which cluster
+an observation "should" have been in, so there is no error to compute. This is
+the fundamental difference between supervised and unsupervised learning, not a
+gap in the available techniques.
+:::
+
+**18.4** A researcher clusters districts on twelve development indicators, finds
+three groups, and titles the result "the three Indias". What should a referee
+ask?
+
+::: {.answer}
+Whether the indicators were standardised; how $K = 3$ was chosen and what $K = 2$
+or $K = 4$ look like; whether `nstart` was set; whether a different linkage or
+algorithm gives the same partition; and above all whether the groups predict
+anything that was **not** used to form them. Without that last check, three
+groups is a description of the algorithm's output, not a finding about India.
+:::
+
+**18.5** Explain why the first principal component of unstandardised data is
+almost always the variable with the largest variance.
+
+::: {.answer}
+PCA maximises variance subject to the loadings having unit length. Putting
+essentially all the weight on the highest-variance variable produces the largest
+achievable variance, so that is the solution. Since variance depends on units,
+the component then reflects measurement choices rather than structure.
+:::
+
+### R exercises {-}
+
+**18.6** Run PCA on the housing data including `price`. Which component does
+price load on, and does that change your reading of PC1?
+
+**18.7** Cluster the housing data with K-means at $K = 3$ and compare the
+partition with the hierarchical one using `table()`. How much do they agree?
+
+**18.8** Generate 300 points from a single bivariate normal and run K-means with
+$K = 2, 3, 4$. Plot the within-cluster sum of squares against $K$. Is there an
+elbow? What does your answer tell you about using the elbow method as evidence
+that clusters exist?
+
+## Question bank {#un-question-bank}
+
+### Multiple choice {-}
+
+**18.9** The second principal component is
+
+a. the variable with the second-largest variance
+b. the highest-variance direction uncorrelated with the first component
+c. the direction minimising within-cluster variation
+d. always uninterpretable
+
+**18.10** Increasing $K$ in K-means always
+
+a. raises the total within-cluster sum of squares
+b. lowers or leaves unchanged the total within-cluster sum of squares
+c. improves interpretability
+d. produces more balanced clusters
+
+**18.11** Single linkage is prone to
+
+a. isolating outliers  b. chaining  c. equal-sized clusters  d. local minima
+
+### Short reasoning {-}
+
+**18.12** You cluster households on consumption data and the clusters correspond
+almost exactly to state boundaries. Is this a finding? What would you check?
+
+**18.13** PCA is sometimes used to produce inputs for a regression. Explain one
+advantage and one serious disadvantage of doing so.
+
+### Numerical {-}
+
+**18.14** A dendrogram is cut at a height giving clusters of sizes 60, 35, 4 and
+1. Comment on what that distribution of sizes suggests, and what you would do
+next.
+
+## Looking ahead {#un-looking-ahead}
+
+This completes the machine learning sequence, and it is worth seeing the shape
+of what we have done.
+
+[Volume IV, Chapter 1](../vol4/statistical-learning.html) and \@ref(model-accuracy) established that the
+goal is test error, not training error, and that flexibility must be traded
+against stability. Unit \@ref(cross-validation) gave us a way to estimate test
+error from a single sample. Units \@ref(classification) and
+\@ref(regularization) applied that machinery to categorical outcomes and to the
+problem of too many predictors. Unit \@ref(trees) abandoned the linear form
+altogether. This unit abandoned the outcome variable.
+
+What has not changed, from Unit 1 to here, is the discipline. State what you are
+estimating. Ask how you would know if you were wrong. Prefer the answer that
+survives contact with data the model has not seen — and when no such data
+exists, as in this unit, say so plainly rather than letting the output speak as
+though it does.

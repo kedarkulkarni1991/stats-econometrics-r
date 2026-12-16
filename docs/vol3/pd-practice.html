@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="" xml:lang="">
+<head>
+
+  <meta charset="utf-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <title>1.12 Practice problems | Advanced Econometrics</title>
+  <meta name="description" content="<p>Volume III of four. Panel data, time series, and outcomes that are binary or
+bounded: the cases the classical regression model cannot handle as it stands.</p>" />
+  <meta name="generator" content="bookdown 0.47 and GitBook 2.6.7" />
+
+  <meta property="og:title" content="1.12 Practice problems | Advanced Econometrics" />
+  <meta property="og:type" content="book" />
+  
+  <meta property="og:description" content="<p>Volume III of four. Panel data, time series, and outcomes that are binary or
+bounded: the cases the classical regression model cannot handle as it stands.</p>" />
+  <meta name="github-repo" content="kedarkulkarni1991/stats-econometrics-r" />
+
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="1.12 Practice problems | Advanced Econometrics" />
+  
+  <meta name="twitter:description" content="<p>Volume III of four. Panel data, time series, and outcomes that are binary or
+bounded: the cases the classical regression model cannot handle as it stands.</p>" />
+  
+
+<meta name="author" content="Kedar Kulkarni" />
+
+
+
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  
+  
+<link rel="prev" href="pd-summary.html"/>
+<link rel="next" href="pd-question-bank.html"/>
+<script src="libs/jquery-3.6.0/jquery-3.6.0.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/fuse.js@6.4.6/dist/fuse.min.js"></script>
+<link href="libs/gitbook-2.6.7/css/style.css" rel="stylesheet" />
+<link href="libs/gitbook-2.6.7/css/plugin-table.css" rel="stylesheet" />
+<link href="libs/gitbook-2.6.7/css/plugin-bookdown.css" rel="stylesheet" />
+<link href="libs/gitbook-2.6.7/css/plugin-highlight.css" rel="stylesheet" />
+<link href="libs/gitbook-2.6.7/css/plugin-search.css" rel="stylesheet" />
+<link href="libs/gitbook-2.6.7/css/plugin-fontsettings.css" rel="stylesheet" />
+<link href="libs/gitbook-2.6.7/css/plugin-clipboard.css" rel="stylesheet" />
+
+
+
+
+
+
+
+
+<link href="libs/anchor-sections-1.1.0/anchor-sections.css" rel="stylesheet" />
+<link href="libs/anchor-sections-1.1.0/anchor-sections-hash.css" rel="stylesheet" />
+<script src="libs/anchor-sections-1.1.0/anchor-sections.js"></script>
+
+
+<style type="text/css">
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+    color: #aaaaaa;
+  }
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
+div.sourceCode
+  {  background-color: #f8f8f8; }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ef2929; } /* Alert */
+code span.an { color: #8f5902; font-weight: bold; font-style: italic; } /* Annotation */
+code span.at { color: #204a87; } /* Attribute */
+code span.bn { color: #0000cf; } /* BaseN */
+code span.cf { color: #204a87; font-weight: bold; } /* ControlFlow */
+code span.ch { color: #4e9a06; } /* Char */
+code span.cn { color: #8f5902; } /* Constant */
+code span.co { color: #8f5902; font-style: italic; } /* Comment */
+code span.cv { color: #8f5902; font-weight: bold; font-style: italic; } /* CommentVar */
+code span.do { color: #8f5902; font-weight: bold; font-style: italic; } /* Documentation */
+code span.dt { color: #204a87; } /* DataType */
+code span.dv { color: #0000cf; } /* DecVal */
+code span.er { color: #a40000; font-weight: bold; } /* Error */
+code span.ex { } /* Extension */
+code span.fl { color: #0000cf; } /* Float */
+code span.fu { color: #204a87; font-weight: bold; } /* Function */
+code span.im { } /* Import */
+code span.in { color: #8f5902; font-weight: bold; font-style: italic; } /* Information */
+code span.kw { color: #204a87; font-weight: bold; } /* Keyword */
+code span.op { color: #ce5c00; font-weight: bold; } /* Operator */
+code span.ot { color: #8f5902; } /* Other */
+code span.pp { color: #8f5902; font-style: italic; } /* Preprocessor */
+code span.sc { color: #ce5c00; font-weight: bold; } /* SpecialChar */
+code span.ss { color: #4e9a06; } /* SpecialString */
+code span.st { color: #4e9a06; } /* String */
+code span.va { color: #000000; } /* Variable */
+code span.vs { color: #4e9a06; } /* VerbatimString */
+code span.wa { color: #8f5902; font-weight: bold; font-style: italic; } /* Warning */
+</style>
+
+<style type="text/css">
+  
+  div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+</style>
+
+<link rel="stylesheet" href="../css/style.css" type="text/css" />
+</head>
+
+<body>
+
+
+
+  <div class="book without-animation with-summary font-size-2 font-family-1" data-basepath=".">
+
+    <div class="book-summary">
+      <nav role="navigation">
+
+<ul class="summary">
+<li class="toc-logo"><a href="./"><strong>Vol III. Advanced Econometrics</strong></a></li>
+<li class="toc-logo"><a href="../">&#8592; All four volumes</a></li>
+
+<li class="divider"></li>
+<li class="chapter" data-level="" data-path="index.html"><a href="index.html"><i class="fa fa-check"></i>Welcome</a>
+<ul>
+<li class="chapter" data-level="" data-path="the-four-volumes.html"><a href="the-four-volumes.html"><i class="fa fa-check"></i>The four volumes</a></li>
+<li class="chapter" data-level="" data-path="what-this-volume-assumes.html"><a href="what-this-volume-assumes.html"><i class="fa fa-check"></i>What this volume assumes</a></li>
+<li class="chapter" data-level="" data-path="preface.html"><a href="preface.html"><i class="fa fa-check"></i>Preface</a></li>
+<li class="chapter" data-level="" data-path="how-to-use-this-book.html"><a href="how-to-use-this-book.html"><i class="fa fa-check"></i>How to use this book</a>
+<ul>
+<li class="chapter" data-level="" data-path="how-to-use-this-book.html"><a href="how-to-use-this-book.html#read-the-book-in-order"><i class="fa fa-check"></i>Read the book in order</a></li>
+<li class="chapter" data-level="" data-path="how-to-use-this-book.html"><a href="how-to-use-this-book.html#work-through-the-mathematics"><i class="fa fa-check"></i>Work through the mathematics</a></li>
+<li class="chapter" data-level="" data-path="how-to-use-this-book.html"><a href="how-to-use-this-book.html#think-in-words-before-thinking-in-mathematics"><i class="fa fa-check"></i>Think in words before thinking in mathematics</a></li>
+<li class="chapter" data-level="" data-path="how-to-use-this-book.html"><a href="how-to-use-this-book.html#write-the-code-yourself"><i class="fa fa-check"></i>Write the code yourself</a></li>
+<li class="chapter" data-level="" data-path="how-to-use-this-book.html"><a href="how-to-use-this-book.html#think-before-calculating"><i class="fa fa-check"></i>Think before calculating</a></li>
+<li class="chapter" data-level="" data-path="how-to-use-this-book.html"><a href="how-to-use-this-book.html#attempt-the-exercises-first"><i class="fa fa-check"></i>Attempt the exercises first</a></li>
+<li class="chapter" data-level="" data-path="how-to-use-this-book.html"><a href="how-to-use-this-book.html#use-the-book-as-a-reference"><i class="fa fa-check"></i>Use the book as a reference</a></li>
+<li class="chapter" data-level="" data-path="how-to-use-this-book.html"><a href="how-to-use-this-book.html#learn-by-connecting-ideas"><i class="fa fa-check"></i>Learn by connecting ideas</a></li>
+</ul></li>
+<li class="chapter" data-level="" data-path="a-note-on-the-data.html"><a href="a-note-on-the-data.html"><i class="fa fa-check"></i>A note on the data</a></li>
+<li class="chapter" data-level="" data-path="what-you-need.html"><a href="what-you-need.html"><i class="fa fa-check"></i>What you need</a></li>
+<li class="chapter" data-level="" data-path="mathematical-background.html"><a href="mathematical-background.html"><i class="fa fa-check"></i>Mathematical background</a></li>
+<li class="chapter" data-level="" data-path="licence-and-citation.html"><a href="licence-and-citation.html"><i class="fa fa-check"></i>Licence and citation</a></li>
+</ul></li>
+<li class="chapter" data-level="1" data-path="panel-data.html"><a href="panel-data.html"><i class="fa fa-check"></i><b>1</b> Panel Data: Comparing a Unit with Itself</a>
+<ul>
+<li class="chapter" data-level="1.1" data-path="pd-motivation.html"><a href="pd-motivation.html"><i class="fa fa-check"></i><b>1.1</b> The same unit, observed again</a></li>
+<li class="chapter" data-level="1.2" data-path="pd-structure.html"><a href="pd-structure.html"><i class="fa fa-check"></i><b>1.2</b> What panel data look like</a>
+<ul>
+<li class="chapter" data-level="" data-path="pd-structure.html"><a href="pd-structure.html#the-model"><i class="fa fa-check"></i>The model</a></li>
+<li class="chapter" data-level="" data-path="pd-structure.html"><a href="pd-structure.html#two-sources-of-variation"><i class="fa fa-check"></i>Two sources of variation</a></li>
+</ul></li>
+<li class="chapter" data-level="1.3" data-path="pd-pooled.html"><a href="pd-pooled.html"><i class="fa fa-check"></i><b>1.3</b> Why pooling fails</a>
+<ul>
+<li class="chapter" data-level="" data-path="pd-pooled.html"><a href="pd-pooled.html#problem-1-bias"><i class="fa fa-check"></i>Problem 1: bias</a></li>
+<li class="chapter" data-level="" data-path="pd-pooled.html"><a href="pd-pooled.html#problem-2-standard-errors"><i class="fa fa-check"></i>Problem 2: standard errors</a></li>
+<li class="chapter" data-level="" data-path="pd-pooled.html"><a href="pd-pooled.html#seeing-it"><i class="fa fa-check"></i>Seeing it</a></li>
+</ul></li>
+<li class="chapter" data-level="1.4" data-path="pd-fe.html"><a href="pd-fe.html"><i class="fa fa-check"></i><b>1.4</b> The fixed effects estimator</a>
+<ul>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#the-within-transformation"><i class="fa fa-check"></i>The within transformation</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#the-same-number-three-ways"><i class="fa fa-check"></i>The same number, three ways</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#the-degrees-of-freedom"><i class="fa fa-check"></i>The degrees of freedom</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#the-fit"><i class="fa fa-check"></i>The fit</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#the-farm-intercepts"><i class="fa fa-check"></i>The farm intercepts</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#what-the-transformation-throws-away"><i class="fa fa-check"></i>What the transformation throws away</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#fixed-effects-or-first-differences"><i class="fa fa-check"></i>Fixed effects or first differences?</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#fixed-effects-and-measurement-error"><i class="fa fa-check"></i>Fixed effects and measurement error</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#unbalanced-panels-and-attrition"><i class="fa fa-check"></i>Unbalanced panels and attrition</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#inference"><i class="fa fa-check"></i>Inference</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#what-to-remember-about-fixed-effects"><i class="fa fa-check"></i>What to remember about fixed effects</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#the-between-estimator"><i class="fa fa-check"></i>The between estimator</a></li>
+</ul></li>
+<li class="chapter" data-level="1.5" data-path="pd-re.html"><a href="pd-re.html"><i class="fa fa-check"></i><b>1.5</b> Random effects</a></li>
+<li class="chapter" data-level="1.6" data-path="pd-hausman.html"><a href="pd-hausman.html"><i class="fa fa-check"></i><b>1.6</b> Fixed or random? The Hausman test</a></li>
+<li class="chapter" data-level="1.7" data-path="pd-cre.html"><a href="pd-cre.html"><i class="fa fa-check"></i><b>1.7</b> Correlated random effects</a>
+<ul>
+<li class="chapter" data-level="" data-path="pd-cre.html"><a href="pd-cre.html#recovering-time-constant-variables"><i class="fa fa-check"></i>Recovering time-constant variables</a></li>
+</ul></li>
+<li class="chapter" data-level="1.8" data-path="pd-mc.html"><a href="pd-mc.html"><i class="fa fa-check"></i><b>1.8</b> All four on trial</a></li>
+<li class="chapter" data-level="1.9" data-path="pd-asi.html"><a href="pd-asi.html"><i class="fa fa-check"></i><b>1.9</b> Real data: profit and scale in Indian states</a>
+<ul>
+<li class="chapter" data-level="" data-path="pd-asi.html"><a href="pd-asi.html#time-matters-too"><i class="fa fa-check"></i>Time matters too</a></li>
+</ul></li>
+<li class="chapter" data-level="1.10" data-path="pd-choosing.html"><a href="pd-choosing.html"><i class="fa fa-check"></i><b>1.10</b> Choosing and using the estimators</a></li>
+<li class="chapter" data-level="1.11" data-path="pd-summary.html"><a href="pd-summary.html"><i class="fa fa-check"></i><b>1.11</b> Summary</a></li>
+<li class="chapter" data-level="1.12" data-path="pd-practice.html"><a href="pd-practice.html"><i class="fa fa-check"></i><b>1.12</b> Practice problems</a>
+<ul>
+<li class="chapter" data-level="" data-path="pd-practice.html"><a href="pd-practice.html#numerical-problems"><i class="fa fa-check"></i>Numerical problems</a></li>
+<li class="chapter" data-level="" data-path="pd-practice.html"><a href="pd-practice.html#r-exercises"><i class="fa fa-check"></i>R exercises</a></li>
+</ul></li>
+<li class="chapter" data-level="1.13" data-path="pd-question-bank.html"><a href="pd-question-bank.html"><i class="fa fa-check"></i><b>1.13</b> Question bank</a>
+<ul>
+<li class="chapter" data-level="" data-path="pd-question-bank.html"><a href="pd-question-bank.html#multiple-choice"><i class="fa fa-check"></i>Multiple choice</a></li>
+<li class="chapter" data-level="" data-path="pd-question-bank.html"><a href="pd-question-bank.html#short-reasoning"><i class="fa fa-check"></i>Short reasoning</a></li>
+<li class="chapter" data-level="" data-path="pd-question-bank.html"><a href="pd-question-bank.html#numerical"><i class="fa fa-check"></i>Numerical</a></li>
+</ul></li>
+<li class="chapter" data-level="1.14" data-path="pd-looking-ahead.html"><a href="pd-looking-ahead.html"><i class="fa fa-check"></i><b>1.14</b> Looking ahead</a></li>
+</ul></li>
+<li class="divider"></li>
+<li class="toc-after">Kedar Kulkarni &middot; Azim Premji University<br>
+<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></li>
+
+</ul>
+
+      </nav>
+    </div>
+
+    <div class="book-body">
+      <div class="body-inner">
+        <div class="book-header" role="navigation">
+          <h1>
+            <i class="fa fa-circle-o-notch fa-spin"></i><a href="./">Advanced Econometrics</a>
+          </h1>
+        </div>
+
+        <div class="page-wrapper" tabindex="-1" role="main">
+          <div class="page-inner">
+
+            <section class="normal" id="section-">
+<div id="pd-practice" class="section level2 hasAnchor" number="1.12">
+<h2><span class="header-section-number">1.12</span> Practice problems<a href="pd-practice.html#pd-practice" class="anchor-section" aria-label="Anchor link to header"></a></h2>
+<div class="yourturn">
+<p>Work each one before opening the solution. The
+<a href="pd-question-bank.html#pd-question-bank">question bank</a> that follows has no answers.</p>
+</div>
+<div id="numerical-problems" class="section level3 unnumbered hasAnchor">
+<h3>Numerical problems<a href="pd-practice.html#numerical-problems" class="anchor-section" aria-label="Anchor link to header"></a></h3>
+<p><strong>11.1</strong> Three farms are each observed in three seasons. <span class="math inline">\(x\)</span> is fertiliser and
+<span class="math inline">\(y\)</span> is yield.</p>
+<table style="width:100%;">
+<colgroup>
+<col width="14%" />
+<col width="14%" />
+<col width="14%" />
+<col width="14%" />
+<col width="14%" />
+<col width="14%" />
+<col width="14%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">Farm</th>
+<th align="right"><span class="math inline">\(x_{i1}\)</span></th>
+<th align="right"><span class="math inline">\(x_{i2}\)</span></th>
+<th align="right"><span class="math inline">\(x_{i3}\)</span></th>
+<th align="right"><span class="math inline">\(y_{i1}\)</span></th>
+<th align="right"><span class="math inline">\(y_{i2}\)</span></th>
+<th align="right"><span class="math inline">\(y_{i3}\)</span></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">1</td>
+<td align="right">1</td>
+<td align="right">2</td>
+<td align="right">3</td>
+<td align="right">2</td>
+<td align="right">3</td>
+<td align="right">7</td>
+</tr>
+<tr class="even">
+<td align="left">2</td>
+<td align="right">4</td>
+<td align="right">5</td>
+<td align="right">6</td>
+<td align="right">7</td>
+<td align="right">10</td>
+<td align="right">10</td>
+</tr>
+<tr class="odd">
+<td align="left">3</td>
+<td align="right">2</td>
+<td align="right">4</td>
+<td align="right">6</td>
+<td align="right">5</td>
+<td align="right">9</td>
+<td align="right">10</td>
+</tr>
+</tbody>
+</table>
+<ol style="list-style-type: lower-roman">
+<li>Compute each farm’s mean of <span class="math inline">\(x\)</span> and of <span class="math inline">\(y\)</span>.</li>
+<li>Compute the demeaned values <span class="math inline">\(\ddot{x}_{it}\)</span> and <span class="math inline">\(\ddot{y}_{it}\)</span>.</li>
+<li>Compute the fixed effects estimate <span class="math inline">\(\hat{\beta}_1\)</span>.</li>
+<li>Is the pooled OLS slope larger or smaller than your answer? Why?</li>
+</ol>
+<div class="answer">
+<p><strong>(i)</strong> <span class="math inline">\(\bar{x} = 2, 5, 4\)</span> and <span class="math inline">\(\bar{y} = 4, 9, 8\)</span> for farms 1, 2, 3.</p>
+<p><strong>(ii)</strong> Farm 1: <span class="math inline">\(\ddot{x} = (-1, 0, 1)\)</span>, <span class="math inline">\(\ddot{y} = (-2, -1, 3)\)</span>. Farm 2:
+<span class="math inline">\(\ddot{x} = (-1, 0, 1)\)</span>, <span class="math inline">\(\ddot{y} = (-2, 1, 1)\)</span>. Farm 3:
+<span class="math inline">\(\ddot{x} = (-2, 0, 2)\)</span>, <span class="math inline">\(\ddot{y} = (-3, 1, 2)\)</span>.</p>
+<p><strong>(iii)</strong> <span class="math inline">\(\sum\ddot{x}\ddot{y} = (2+0+3) + (2+0+1) + (6+0+4) = 18\)</span> and
+<span class="math inline">\(\sum\ddot{x}^2 = 2 + 2 + 8 = 12\)</span>, so <span class="math inline">\(\hat{\beta}_1^{FE} = 18/12 = 1.5\)</span>.</p>
+<p><strong>(iv)</strong> The pooled slope is 1.615, larger than 1.5.
+Farms with higher <span class="math inline">\(x\)</span> also have higher average <span class="math inline">\(y\)</span>, in a way the within-farm
+movements do not account for: farm 2 has both the largest <span class="math inline">\(x\)</span> and the largest
+<span class="math inline">\(y\)</span> on average. Pooled OLS credits all of that to <span class="math inline">\(x\)</span>, which is the same
+composite-error bias as in the simulation. Check: <code>lm(y ~ x + factor(f))</code>
+reproduces 1.5.</p>
+</div>
+<p><strong>11.2</strong> A panel has <span class="math inline">\(N = 50\)</span> units and <span class="math inline">\(T = 6\)</span> periods. A fixed effects model is
+estimated by running OLS on demeaned data with three regressors, and the
+software reports a standard error of 0.040 for one coefficient.</p>
+<ol style="list-style-type: lower-roman">
+<li>How many degrees of freedom did the regression use, and how many should it
+have used?</li>
+<li>By what factor should the reported standard error be multiplied?</li>
+<li>Give the corrected standard error.</li>
+</ol>
+<div class="answer">
+<p><strong>(i)</strong> It used <span class="math inline">\(NT - k = 300 - 3 = 297\)</span>. The correct figure is
+<span class="math inline">\(NT - N - k = 300 - 50 - 3 = 247\)</span>.</p>
+<p><strong>(ii)</strong> The estimate of <span class="math inline">\(\sigma_u^2\)</span> is a sum of squared residuals divided by
+the degrees of freedom, so the standard error scales with
+<span class="math inline">\(\sqrt{297/247} = 1.0966\)</span>.</p>
+<p><strong>(iii)</strong> <span class="math inline">\(0.040 \times 1.0966 =
+0.0439\)</span>.</p>
+</div>
+<p><strong>11.3</strong> A researcher estimates a log-wage equation on a panel of workers with
+fixed effects. For each variable, say whether its coefficient can be estimated,
+and why.</p>
+<ol style="list-style-type: lower-roman">
+<li>Union membership, which changes for some workers.</li>
+<li>Gender.</li>
+<li>Years of schooling, in a panel of adults whose schooling is complete.</li>
+<li>Years of work experience, with a full set of year dummies, where every worker
+is employed in every year.</li>
+<li>Years of schooling interacted with the year dummies.</li>
+</ol>
+<div class="answer">
+<p><strong>(i)</strong> Yes: it varies within workers.</p>
+<p><strong>(ii)</strong> No. It is constant for each worker, so it is removed by the within
+transformation.</p>
+<p><strong>(iii)</strong> No, for the same reason: constant for each adult.</p>
+<p><strong>(iv)</strong> No. Experience rises by one for every worker every year, so after the
+worker’s effect is removed it is perfectly collinear with the year dummies.</p>
+<p><strong>(v)</strong> Yes, but only the <em>differences</em> in the return to schooling between each
+year and the base year. The return in any single year is not identified.</p>
+</div>
+<p><strong>11.4</strong> Estimated variance components in a random effects model are
+<span class="math inline">\(\hat{\sigma}_a^2 = 0.04\)</span> and <span class="math inline">\(\hat{\sigma}_u^2 = 0.16\)</span>.</p>
+<ol style="list-style-type: lower-roman">
+<li>Compute <span class="math inline">\(\theta\)</span> for <span class="math inline">\(T = 4\)</span>.</li>
+<li>Compute <span class="math inline">\(\theta\)</span> for <span class="math inline">\(T = 16\)</span>.</li>
+<li>What does the difference tell you about how random effects relates to fixed
+effects as <span class="math inline">\(T\)</span> grows?</li>
+<li>Compute the correlation between two composite errors from the same unit.</li>
+</ol>
+<div class="answer">
+<p><strong>(i)</strong> <span class="math inline">\(\theta = 1 - \sqrt{0.16/(0.16 + 4 \times 0.04)} = 1 - \sqrt{0.5} =
+0.293\)</span>.</p>
+<p><strong>(ii)</strong> <span class="math inline">\(\theta = 1 - \sqrt{0.16/(0.16 + 16 \times 0.04)} = 1 - \sqrt{0.2} =
+0.553\)</span>.</p>
+<p><strong>(iii)</strong> <span class="math inline">\(\theta\)</span> rises with <span class="math inline">\(T\)</span>: random effects subtracts more of each unit’s
+mean and moves towards fixed effects (<span class="math inline">\(\theta = 1\)</span>).</p>
+<p><strong>(iv)</strong> <span class="math inline">\(0.04/(0.04 + 0.16) = 0.2\)</span>.</p>
+</div>
+<p><strong>11.5</strong> Fixed and random effects estimates of one slope are
+<span class="math inline">\(\hat{\beta}^{FE} = 0.30\)</span> with standard error 0.040, and <span class="math inline">\(\hat{\beta}^{RE} =
+0.35\)</span> with standard error 0.030.</p>
+<ol style="list-style-type: lower-roman">
+<li>Compute the Hausman statistic.</li>
+<li>The 5% critical value of <span class="math inline">\(\chi^2_1\)</span> is 3.84. What do you conclude?</li>
+<li>Why would you not be reassured if a colleague reported the result of this
+test from a regression with clustered standard errors?</li>
+</ol>
+<div class="answer">
+<p><strong>(i)</strong> <span class="math inline">\(H = (0.30 - 0.35)^2/(0.040^2 - 0.030^2) = 0.0025/0.0007 =
+3.571\)</span>.</p>
+<p><strong>(ii)</strong> It is below 3.84, so we do not reject the random effects assumption at
+5% (<span class="math inline">\(p \approx 0.059\)</span>). It is close to the
+boundary, so the conclusion is fragile.</p>
+<p><strong>(iii)</strong> The formula takes the difference of the two variances, which is
+justified only if random effects is efficient. With clustered standard errors
+that is no longer true, and the denominator can be negative or meaningless. The
+regression form of the test, adding the unit means, avoids the problem.</p>
+</div>
+<p><strong>11.6</strong> A CRE regression of log wage on union status (time-varying) and its
+unit mean gives the following, with clustered standard errors.</p>
+<table>
+<thead>
+<tr class="header">
+<th align="left"></th>
+<th align="right">Estimate</th>
+<th align="right">SE</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">union</td>
+<td align="right">0.08</td>
+<td align="right">0.02</td>
+</tr>
+<tr class="even">
+<td align="left">mean of union</td>
+<td align="right">0.14</td>
+<td align="right">0.05</td>
+</tr>
+</tbody>
+</table>
+<ol style="list-style-type: lower-roman">
+<li>What is the fixed effects estimate of the union effect?</li>
+<li>What is the between effect of union status?</li>
+<li>Test whether random effects is valid, and state the conclusion.</li>
+</ol>
+<div class="answer">
+<p><strong>(i)</strong> 0.08. In a CRE regression the coefficient on the time-varying variable
+equals the fixed effects estimate.</p>
+<p><strong>(ii)</strong> The coefficient on the mean is the between effect minus the within
+effect, so the between effect is <span class="math inline">\(0.14 + 0.08 = 0.22\)</span>.</p>
+<p><strong>(iii)</strong> <span class="math inline">\(t = 0.14/0.05 = 2.8\)</span>, which exceeds 1.96. Reject <span class="math inline">\(\psi = 0\)</span>: the
+unobserved effect is related to the unit’s average union status, and random
+effects would be biased. Workers who are more often unionised earn more than
+the within-worker change in union status can explain, probably because of
+unobserved differences between workers.</p>
+</div>
+<p><strong>11.7</strong> In a pooled regression, <span class="math inline">\(\mathrm{Var}(x) = 0.40\)</span> and
+<span class="math inline">\(\mathrm{Cov}(x, a) = 0.12\)</span>. The true <span class="math inline">\(\beta_1 = 0.50\)</span>.</p>
+<ol style="list-style-type: lower-roman">
+<li>What does pooled OLS estimate in a large sample?</li>
+<li>What would it estimate if <span class="math inline">\(\mathrm{Cov}(x, a) = 0\)</span>?</li>
+<li>What does fixed effects estimate in the first case?</li>
+</ol>
+<div class="answer">
+<p><strong>(i)</strong> <span class="math inline">\(0.50 + 0.12/0.40 = 0.80\)</span>.</p>
+<p><strong>(ii)</strong> 0.50 — the unobserved effect no longer biases it, though the standard
+errors are still wrong.</p>
+<p><strong>(iii)</strong> 0.50, whatever the covariance. Fixed effects allows any correlation
+between <span class="math inline">\(a_i\)</span> and <span class="math inline">\(x\)</span>.</p>
+</div>
+<p><strong>11.8</strong> Four units are each observed in two periods.</p>
+<table>
+<thead>
+<tr class="header">
+<th align="left">Unit</th>
+<th align="right"><span class="math inline">\(x_1\)</span></th>
+<th align="right"><span class="math inline">\(x_2\)</span></th>
+<th align="right"><span class="math inline">\(y_1\)</span></th>
+<th align="right"><span class="math inline">\(y_2\)</span></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">1</td>
+<td align="right">1</td>
+<td align="right">2</td>
+<td align="right">3</td>
+<td align="right">6</td>
+</tr>
+<tr class="even">
+<td align="left">2</td>
+<td align="right">2</td>
+<td align="right">2</td>
+<td align="right">4</td>
+<td align="right">5</td>
+</tr>
+<tr class="odd">
+<td align="left">3</td>
+<td align="right">3</td>
+<td align="right">5</td>
+<td align="right">7</td>
+<td align="right">11</td>
+</tr>
+<tr class="even">
+<td align="left">4</td>
+<td align="right">4</td>
+<td align="right">6</td>
+<td align="right">8</td>
+<td align="right">12</td>
+</tr>
+</tbody>
+</table>
+<ol style="list-style-type: lower-roman">
+<li>Compute the first-difference slope, with an intercept.</li>
+<li>Verify that the fixed effects estimate is the same.</li>
+</ol>
+<div class="answer">
+<p><strong>(i)</strong> <span class="math inline">\(\Delta x = (1, 0, 2, 2)\)</span>, <span class="math inline">\(\Delta y = (3, 1, 4, 4)\)</span>, with means 1.25 and
+3. Then <span class="math inline">\(\sum(\Delta x - 1.25)(\Delta y - 3) = 4.0\)</span> and
+<span class="math inline">\(\sum(\Delta x - 1.25)^2 = 2.75\)</span>, so the slope is <span class="math inline">\(4.0/2.75 =
+1.4545\)</span>.</p>
+<p><strong>(ii)</strong> Fixed effects with a dummy for the second period, as the first
+difference regression with an intercept requires, gives 1.4545. The
+two are identical when <span class="math inline">\(T = 2\)</span>.</p>
+</div>
+</div>
+<div id="r-exercises" class="section level3 unnumbered hasAnchor">
+<h3>R exercises<a href="pd-practice.html#r-exercises" class="anchor-section" aria-label="Anchor link to header"></a></h3>
+<p><strong>11.9</strong> Using the simulation function of Section <a href="pd-structure.html#pd-structure">1.2</a>, set
+<code>rho = 0</code> and <code>N = 100</code>, <code>T = 3</code>. Compute the pooled, fixed effects, random
+effects and CRE estimates and the Hausman statistic. Does the Hausman test
+reject? Should it?</p>
+<div class="answer">
+<div class="sourceCode" id="cb72"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb72-1"><a href="pd-practice.html#cb72-1" tabindex="-1"></a>d <span class="ot">&lt;-</span> <span class="fu">make_panel</span>(<span class="at">N =</span> <span class="dv">100</span>, <span class="at">T =</span> <span class="dv">3</span>, <span class="at">rho =</span> <span class="dv">0</span>, <span class="at">seed =</span> <span class="dv">5</span>)</span>
+<span id="cb72-2"><a href="pd-practice.html#cb72-2" tabindex="-1"></a>e <span class="ot">&lt;-</span> <span class="fu">fe_re</span>(d, <span class="st">&quot;farm&quot;</span>, <span class="st">&quot;lyield&quot;</span>, <span class="st">&quot;lfert&quot;</span>)</span>
+<span id="cb72-3"><a href="pd-practice.html#cb72-3" tabindex="-1"></a><span class="fu">round</span>(e, <span class="dv">4</span>)</span>
+<span id="cb72-4"><a href="pd-practice.html#cb72-4" tabindex="-1"></a><span class="fu">hausman</span>(e)</span>
+<span id="cb72-5"><a href="pd-practice.html#cb72-5" tabindex="-1"></a></span>
+<span id="cb72-6"><a href="pd-practice.html#cb72-6" tabindex="-1"></a>xb <span class="ot">&lt;-</span> <span class="fu">ave</span>(d<span class="sc">$</span>lfert, d<span class="sc">$</span>farm)</span>
+<span id="cb72-7"><a href="pd-practice.html#cb72-7" tabindex="-1"></a><span class="fu">coef</span>(<span class="fu">lm</span>(lyield <span class="sc">~</span> lfert <span class="sc">+</span> xb, <span class="at">data =</span> d))</span></code></pre></div>
+<p>With <code>rho = 0</code> the random effects assumption is true, so the test should not
+reject, and 5% of the time it will anyway — that is what a 5% significance level
+means. Run it with several seeds and count the rejections.</p>
+</div>
+<p><strong>11.10</strong> Using <code>asi-state-profit.csv</code>, estimate the fixed effects regression of
+profit share on log GVA using <strong>all</strong> states (the unbalanced panel), with
+clustered standard errors. How many states contribute? Compare with the balanced
+panel in the text.</p>
+<div class="answer">
+<div class="sourceCode" id="cb73"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb73-1"><a href="pd-practice.html#cb73-1" tabindex="-1"></a>asi_all <span class="ot">&lt;-</span> <span class="fu">read.csv</span>(<span class="st">&quot;../data/asi-state-profit.csv&quot;</span>)</span>
+<span id="cb73-2"><a href="pd-practice.html#cb73-2" tabindex="-1"></a>asi_all<span class="sc">$</span>lgva <span class="ot">&lt;-</span> <span class="fu">log</span>(asi_all<span class="sc">$</span>gva)</span>
+<span id="cb73-3"><a href="pd-practice.html#cb73-3" tabindex="-1"></a></span>
+<span id="cb73-4"><a href="pd-practice.html#cb73-4" tabindex="-1"></a><span class="fu">table</span>(<span class="fu">table</span>(asi_all<span class="sc">$</span>state))                 <span class="co"># how many years each state appears</span></span>
+<span id="cb73-5"><a href="pd-practice.html#cb73-5" tabindex="-1"></a></span>
+<span id="cb73-6"><a href="pd-practice.html#cb73-6" tabindex="-1"></a>fe_all <span class="ot">&lt;-</span> <span class="fu">lm</span>(profit_share <span class="sc">~</span> lgva <span class="sc">+</span> <span class="fu">factor</span>(state), <span class="at">data =</span> asi_all)</span>
+<span id="cb73-7"><a href="pd-practice.html#cb73-7" tabindex="-1"></a><span class="fu">c</span>(<span class="fu">coef</span>(fe_all)[<span class="st">&quot;lgva&quot;</span>], <span class="fu">cluster_se</span>(fe_all, asi_all<span class="sc">$</span>state)[<span class="st">&quot;lgva&quot;</span>])</span></code></pre></div>
+<p>The table shows that states observed in only one year contribute nothing, since
+their demeaned values are zero. Check which dropped out by counting states with
+a single row. The estimate differs from the balanced-panel one because the extra
+states have fewer years and a different mix of industries — and, if their
+absence from the full panel is related to outcomes, because of the selection
+problems discussed under unbalanced panels.</p>
+</div>
+</div>
+</div>
+<script>
+// Solutions are written as plain fenced divs in the source, so the PDF edition
+// can typeset them as boxes. On the web they should stay hidden until asked
+// for, so wrap each one in a <details> here.
+document.addEventListener("DOMContentLoaded", function () {
+  document.querySelectorAll("div.answer").forEach(function (div) {
+    var d = document.createElement("details");
+    d.className = "answer";
+    var s = document.createElement("summary");
+    s.textContent = "Show the solution";
+    d.appendChild(s);
+    while (div.firstChild) d.appendChild(div.firstChild);
+    div.parentNode.replaceChild(d, div);
+  });
+});
+</script>
+            </section>
+
+          </div>
+        </div>
+      </div>
+<a href="pd-summary.html" class="navigation navigation-prev " aria-label="Previous page"><i class="fa fa-angle-left"></i></a>
+<a href="pd-question-bank.html" class="navigation navigation-next " aria-label="Next page"><i class="fa fa-angle-right"></i></a>
+    </div>
+  </div>
+<script src="libs/gitbook-2.6.7/js/app.min.js"></script>
+<script src="libs/gitbook-2.6.7/js/clipboard.min.js"></script>
+<script src="libs/gitbook-2.6.7/js/plugin-search.js"></script>
+<script src="libs/gitbook-2.6.7/js/plugin-sharing.js"></script>
+<script src="libs/gitbook-2.6.7/js/plugin-fontsettings.js"></script>
+<script src="libs/gitbook-2.6.7/js/plugin-bookdown.js"></script>
+<script src="libs/gitbook-2.6.7/js/jquery.highlight.js"></script>
+<script src="libs/gitbook-2.6.7/js/plugin-clipboard.js"></script>
+<script>
+gitbook.require(["gitbook"], function(gitbook) {
+gitbook.start({
+  "sharing": {
+    "github": true,
+    "facebook": false,
+    "twitter": false,
+    "linkedin": false,
+    "weibo": false,
+    "instapaper": false,
+    "vk": false,
+    "whatsapp": false,
+    "all": false
+  },
+  "fontsettings": {
+    "theme": "white",
+    "family": "sans",
+    "size": 2
+  },
+  "edit": {
+    "link": "https://github.com/kedarkulkarni1991/stats-econometrics-r/edit/main/vol3/01-panel-data.Rmd",
+    "text": "Edit"
+  },
+  "history": {
+    "link": null,
+    "text": null
+  },
+  "view": {
+    "link": null,
+    "text": null
+  },
+  "download": ["stats-vol3.pdf"],
+  "search": {
+    "engine": "fuse",
+    "options": null
+  },
+  "toc": {
+    "collapse": "subsection",
+    "scroll_highlight": true
+  },
+  "toolbar": {
+    "position": "fixed"
+  },
+  "info": false
+});
+});
+</script>
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    var src = "true";
+    if (src === "" || src === "true") src = "https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.9/latest.js?config=TeX-MML-AM_CHTML";
+    if (location.protocol !== "file:")
+      if (/^https?:/.test(src))
+        src = src.replace(/^https?:/, '');
+    script.src = src;
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+</body>
+
+</html>
