@@ -9,6 +9,7 @@ new_session: false
 rmd_files:
   - "index.Rmd"
   - "01-panel-data.Rmd"
+  - "02-time-series-data.Rmd"
 
 language:
   ui:

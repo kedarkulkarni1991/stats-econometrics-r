@@ -1,0 +1,418 @@
+# Time Series Data {#time-series-data}
+
+```{r setup-v3-02, include = FALSE}
+source("../_common.R")
+```
+
+Everything in [Volume II](../vol2/) rested on a single assumption, stated in its
+very first unit and never seriously disturbed: that observations are
+**independent and identically distributed**. A sample of 500 workers was 500
+separate draws from one wage-generating process. That assumption is what made a
+sampling distribution meaningful, and the sampling distribution is what made
+estimation, testing and regression work.
+
+Chapter \@ref(panel-data) loosened the first half of it. The same household
+observed twice is not two independent observations, and we saw that this is an
+opportunity rather than only a problem: a unit can be compared with itself.
+
+This chapter loosens it further, and in a way that cannot be repaired by
+comparing a unit with itself, because now there is only one unit. We observe
+*one* economy, *one* stock, *one* district — many times over.
+
+## Why one long series is different {#ts-motivation}
+
+::: {.question}
+India's GDP has been recorded every year since 1950. That is 75 observations.
+Is it a sample of size 75?
+:::
+
+It is not, in the sense Volume II meant. Think about what the i.i.d. assumption
+would require here.
+
+**Independence** would require that India's GDP in 1991 tells us nothing about
+its GDP in 1992. That is plainly false. An economy that produced ₹25 lakh crore
+of output last year will produce something close to that this year, because the
+factories, the workers and the farmland are all still there. Today's value is
+built on yesterday's. This dependence of a series on its own past is called
+**autocorrelation**, or serial correlation, and in time series it is not a
+nuisance to be corrected — it is the thing we are studying.
+
+**Identical distribution** would require that GDP in 2020 was drawn from the
+same distribution as GDP in 1980. Also false, and for a more interesting
+reason: the economy itself changed. Liberalisation happened. The population
+grew by 500 million. To say that 1980 and 2020 are draws from one distribution
+is to say that nothing structural happened in forty years.
+
+::: {.keyidea}
+In cross-sectional data, the observations are a sample and the population is
+a thing we never see. In time series data, we often observe the *whole* history
+there is, and the uncertainty comes from somewhere else: the process that
+generated it could have produced a different history, and we see only one.
+:::
+
+A cross-section is a photograph. A time series is a film. The questions change
+accordingly. Instead of only asking "what is the relationship between $X$ and
+$Y$?", we also ask "how does $Y$ evolve?" and "do past values of $Y$, or of
+something else, help predict where it goes next?".
+
+Time series data appear everywhere in applied economics:
+
+- **Finance**: daily closing prices, exchange rates, returns.
+- **Macroeconomics**: quarterly GDP, monthly inflation, annual unemployment.
+- **Climate**: daily temperature, monthly rainfall, annual emissions.
+- **Health**: weekly case counts during an epidemic.
+- **Agriculture**: crop yields recorded year after year for the same region.
+
+### Seeing the dependence {#ts-seeing}
+
+The easiest way to see why independence fails is to look.
+
+```{r ts-three-series, fig.height = 6.2, fig.cap = "Three time series. None of them looks like a sample of independent draws."}
+library(ggplot2)
+
+gdp   <- read.csv("../data/india-gdp-annual.csv")
+apple <- read.csv("../data/apple-stock.csv")
+agri  <- read.csv("../data/agri-climate.csv")
+apple$date <- as.Date(apple$date)
+
+p1 <- ggplot(gdp, aes(year, gdp)) +
+  geom_line(colour = book_palette$accent, linewidth = 0.7) +
+  labs(title = "India: real GDP index, 1960-2023",
+       x = NULL, y = "Index") + theme_book()
+
+p2 <- ggplot(apple, aes(date, close)) +
+  geom_line(colour = book_palette$accent, linewidth = 0.4) +
+  labs(title = "Apple: daily closing price, 2015-2020",
+       x = NULL, y = "USD") + theme_book()
+
+p3 <- ggplot(agri, aes(year, riceyield)) +
+  geom_line(colour = book_palette$accent, linewidth = 0.7) +
+  labs(title = "India: rice yield, 1956-2017",
+       x = NULL, y = "Tonnes per hectare") + theme_book()
+
+gridExtra::grid.arrange(p1, p2, p3, ncol = 1)
+```
+
+Each of these wanders. Where the series was last period is the single best clue
+to where it is this period. If you shuffled the rows of a cross-sectional wage
+dataset you would lose nothing; shuffle any of these and you destroy the only
+structure there is.
+
+::: {.intuition}
+Here is the cleanest demonstration. Fit a trend to India's quarterly GDP and
+look at the residuals. Under the classical assumptions those residuals should
+be patternless. They are not: they stay positive for years at a stretch, then
+negative for years. That persistence *is* the autocorrelation.
+:::
+
+```{r ts-residual-persistence, fig.height = 3.4, fig.cap = "Residuals from a linear trend fitted to India's quarterly GDP. Independent errors do not behave like this."}
+q <- read.csv("../data/india-gdp-quarterly.csv")
+q$date <- as.Date(q$date)
+q$t    <- seq_len(nrow(q))
+
+trend_fit  <- lm(gdp ~ t, data = q)
+q$residual <- resid(trend_fit)
+
+ggplot(q, aes(date, residual)) +
+  geom_hline(yintercept = 0, colour = "grey60") +
+  geom_line(colour = book_palette$reject, linewidth = 0.7) +
+  labs(title = "Residuals from a GDP trend regression",
+       x = NULL, y = "Residual") +
+  theme_book()
+```
+
+## i.i.d. and its violations {#ts-iid}
+
+It helps to see exactly which part of i.i.d. is failing, and what each kind of
+failure looks like. We simulate four series: one that satisfies the assumption
+and three that break it in different ways.
+
+```{r ts-iid-sim, fig.height = 6, fig.cap = "One i.i.d. series and three violations of it."}
+set.seed(12345)
+n <- 100
+
+## 1. Independent and identically distributed: N(0, 1) throughout.
+y_iid <- rnorm(n)
+
+## 2. Independent but NOT identically distributed: the distribution
+##    changes half way through.
+y_notid <- c(rnorm(50, mean = 0, sd = 1), rnorm(50, mean = 5, sd = 2))
+
+## 3. Identically distributed but NOT independent: an AR(1) process.
+##    Each value carries 0.7 of the one before it.
+y_notindep <- numeric(n)
+e <- rnorm(n)
+y_notindep[1] <- e[1]
+for (i in 2:n) y_notindep[i] <- 0.7 * y_notindep[i - 1] + e[i]
+
+## 4. Neither: a trending AR(1) whose variance grows over time.
+y_neither <- numeric(n)
+sigma <- 0.5 + seq_len(n) / 100
+y_neither[1] <- rnorm(1, 0, sigma[1]) + 0.1
+for (i in 2:n) {
+  y_neither[i] <- 0.8 * y_neither[i - 1] + i / 10 + rnorm(1, 0, sigma[i])
+}
+
+sim <- data.frame(
+  t     = rep(seq_len(n), 4),
+  value = c(y_iid, y_notid, y_notindep, y_neither),
+  which = rep(c("i.i.d.: N(0,1) throughout",
+                "Not identical: N(0,1) then N(5,2)",
+                "Not independent: AR(1), phi = 0.7",
+                "Neither: trend and growing variance"), each = n)
+)
+sim$which <- factor(sim$which, levels = unique(sim$which))
+
+ggplot(sim, aes(t, value)) +
+  geom_line(colour = book_palette$accent, linewidth = 0.6) +
+  facet_wrap(~ which, ncol = 2, scales = "free_y") +
+  labs(x = "Time", y = NULL) +
+  theme_book()
+```
+
+The top-left panel is what Volume II assumed: no trend, no persistence, every
+observation exchangeable with every other. The other three are what economic
+data actually look like.
+
+::: {.watchout}
+The bottom-right panel is the realistic case, and it is worth noticing that it
+breaks i.i.d. in *two* ways at once — a changing mean and a changing variance,
+on top of persistence. Most of this volume is about disentangling those.
+:::
+
+## Notation {#ts-notation}
+
+Time series work needs two pieces of notation that Volume II did not.
+
+Time is indexed by $t$, so $X_t$ is the value of $X$ at time $t$. As before,
+capital letters are random variables, lowercase are realisations, Greek letters
+are unknown parameters, and a hat denotes an estimate.
+
+**The lag operator** $L$ shifts a series back one period:
+
+$$
+L X_t = X_{t-1}, \qquad L^2 X_t = X_{t-2}, \qquad L^k X_t = X_{t-k}.
+$$
+
+**The difference operator** $\Delta$ gives the change from one period to the
+next:
+
+$$
+\Delta X_t = X_t - X_{t-1} = (1 - L) X_t,
+$$
+
+and applying it twice gives the second difference,
+
+$$
+\Delta^2 X_t = \Delta(\Delta X_t) = X_t - 2X_{t-1} + X_{t-2}.
+$$
+
+Differencing is the single most important transformation in this volume. A
+series that trends upward forever is not something we can model directly; its
+period-to-period *changes* often are. Chapter \@ref(stationarity) makes that
+precise.
+
+::: {.inr}
+R has no dedicated lag operator the way Stata has `L.` and `D.`. For a plain
+vector, `head(x, -1)` and `diff(x)` do the work, but the lengths change, which
+is a common source of silent error. Two safe habits:
+
+```{r ts-lag-helpers}
+## A lag that keeps the length, padding the start with NA.
+lag_k <- function(x, k = 1) c(rep(NA, k), head(x, length(x) - k))
+
+gdp$lngdp  <- log(gdp$gdp)
+gdp$growth <- 100 * (gdp$lngdp - lag_k(gdp$lngdp))   # 100 * Delta log GDP
+
+head(gdp[, c("year", "gdp", "lngdp", "growth")], 4)
+```
+
+The first growth value is `NA`, exactly as it should be: there is no 1959 to
+difference against. Dropping that row silently is how sample sizes stop
+matching between models.
+:::
+
+For anything beyond a single vector, declare the series properly with `ts()`,
+which records the start date and the frequency so that lags, differences and
+seasonal operations all know what a "period" means.
+
+```{r ts-ts-object}
+gdp_ts <- ts(gdp$gdp, start = 1960, frequency = 1)       # annual
+q_ts   <- ts(q$gdp,   start = c(1996, 2), frequency = 4) # quarterly
+
+window(q_ts, start = c(1996, 2), end = c(1997, 2))
+```
+
+## The components of a series {#ts-components}
+
+A time series is usually thought of as several distinct movements laid on top
+of one another:
+
+$$
+X_t = T_t + S_t + C_t + I_t
+$$
+
+where
+
+- $T_t$ is the **trend** — the long-run direction of the series;
+- $S_t$ is the **seasonal** component — regular, calendar-linked fluctuation;
+- $C_t$ is the **cyclical** component — longer undulations tied to the business
+  cycle;
+- $I_t$ is the **irregular** component — what is left over.
+
+In practice the cyclical and irregular components are very hard to separate,
+and a three-way split $X_t = T_t + S_t + I_t$ is common. When the size of the
+seasonal swing grows with the level of the series — as it does for most
+monetary quantities — a multiplicative form $X_t = T_t \cdot S_t \cdot I_t$
+fits better, and taking logarithms turns it back into the additive case.
+
+### A series built from known parts {#ts-synthetic}
+
+The clearest way to understand a decomposition is to build a series whose parts
+you chose yourself. Take
+
+$$
+T_t = 1 + 0.1t, \qquad
+S_t = 1.6 \sin\!\left(\frac{\pi t}{6}\right), \qquad
+I_t = 0.7 I_{t-1} + \varepsilon_t,
+$$
+
+with $\varepsilon_t \sim N(0, 1)$. The trend rises by 0.1 every month. The
+seasonal term repeats every 12 months, since $\sin(\pi t / 6)$ has period
+$2\pi/(\pi/6) = 12$. The irregular term is an AR(1), so shocks fade rather than
+vanish.
+
+```{r ts-decomposition, fig.height = 6.4, fig.cap = "A series assembled from a known trend, a known seasonal and an AR(1) irregular."}
+set.seed(2024)
+n <- 120
+t <- seq_len(n)
+
+T_t <- 1 + 0.1 * t
+S_t <- 1.6 * sin(pi * t / 6)
+
+eps <- rnorm(n)
+I_t <- numeric(n)
+I_t[1] <- eps[1]
+for (i in 2:n) I_t[i] <- 0.7 * I_t[i - 1] + eps[i]
+
+X_t <- T_t + S_t + I_t
+
+parts <- data.frame(
+  t    = rep(t, 4),
+  y    = c(X_t, T_t, S_t, I_t),
+  part = rep(c("X: the observed series", "T: trend",
+               "S: seasonal", "I: irregular"), each = n)
+)
+parts$part <- factor(parts$part, levels = unique(parts$part))
+
+ggplot(parts, aes(t, y)) +
+  geom_line(colour = book_palette$accent, linewidth = 0.6) +
+  facet_wrap(~ part, ncol = 1, scales = "free_y") +
+  labs(x = "Month", y = NULL) +
+  theme_book()
+```
+
+Looking only at the top panel, you would struggle to say what is going on. With
+the parts laid out beneath it, the series is obvious: a steady climb, a
+twelve-month wave, and a wobble that remembers itself.
+
+::: {.keyidea}
+This is the whole justification for decomposition. The components are not
+visible in the series; they become visible once you commit to a structure and
+estimate it. The risk, of course, is committing to the wrong structure.
+:::
+
+### Forecasting a decomposed series {#ts-forecast}
+
+Once the parts are known, forecasting is mechanical, and each part is forecast
+in a different way:
+
+- the **trend** is extrapolated from its known form, $T_{t+h} = 1 + 0.1(t+h)$;
+- the **seasonal** term repeats, so $S_{t+h}$ is read straight off the sine;
+- the **irregular** term is pushed forward recursively,
+  $\hat I_{t+1} = 0.7 I_t$, then $\hat I_{t+2} = 0.7 \hat I_{t+1}$, and so on,
+  setting $E[\varepsilon_t] = 0$.
+
+The forecast is their sum, $\hat X_{t+h} = T_{t+h} + S_{t+h} + \hat I_{t+h}$.
+
+```{r ts-forecast-plot, fig.height = 3.6, fig.cap = "Ten periods of forecast. Trend and seasonality continue exactly; the irregular component decays towards zero."}
+h  <- 10
+tf <- (n + 1):(n + h)
+
+T_f <- 1 + 0.1 * tf
+S_f <- 1.6 * sin(pi * tf / 6)
+
+I_f <- numeric(h)
+I_f[1] <- 0.7 * I_t[n]
+for (j in 2:h) I_f[j] <- 0.7 * I_f[j - 1]
+
+fc <- data.frame(t = c(t, tf),
+                 y = c(X_t, T_f + S_f + I_f),
+                 kind = rep(c("Observed", "Forecast"), c(n, h)))
+
+ggplot(fc, aes(t, y, colour = kind, linetype = kind)) +
+  geom_vline(xintercept = n + 0.5, linetype = "dotted", colour = "grey50") +
+  geom_line(linewidth = 0.7) +
+  scale_colour_manual(values = c(Observed = book_palette$ink,
+                                 Forecast = book_palette$reject)) +
+  scale_linetype_manual(values = c(Observed = "solid", Forecast = "dashed")) +
+  labs(title = "Observed and forecast values", x = "Month", y = NULL,
+       colour = NULL, linetype = NULL) +
+  theme_book() +
+  theme(legend.position = "top")
+```
+
+::: {.watchout}
+Notice what the forecast does *not* do: it does not keep wobbling. The
+irregular component decays geometrically to zero, so the forecast settles onto
+trend-plus-season and stays there. That is correct — the best guess of a future
+shock is zero — but it means a point forecast always looks too smooth next to
+the data. Forecast *intervals*, which carry the variance of $\varepsilon$, are
+what convey the uncertainty, and a point forecast shown without them invites
+the reader to believe far more than was claimed.
+:::
+
+## Where this volume is going {#ts-roadmap}
+
+The decomposition above was handed to us. In real work we have to discover the
+structure, and that raises a problem which has no counterpart in Volume II.
+
+With a cross-section, more data means more independent information and
+everything improves. With one time series, a longer run of data may mean more
+of the *same* information — if GDP this year is 98% predictable from GDP last
+year, the fiftieth observation adds very little. Worse, as the next chapter
+shows, regressing one trending series on another trending series produces
+impressive-looking results even when the two have nothing to do with each
+other.
+
+Getting that right is the business of Chapter \@ref(stationarity).
+
+## Summary {#ts-summary}
+
+- Time series data violate both halves of the i.i.d. assumption. Observations
+  are **autocorrelated**, because a series is built on its own past, and they
+  are **not identically distributed**, because the underlying process changes.
+- The dependence is the subject matter, not a defect. It is what makes
+  forecasting possible at all.
+- The **lag operator** $L$ and the **difference operator**
+  $\Delta = 1 - L$ are the basic tools. In R, lagging by hand changes vector
+  lengths, so pad with `NA` or use `ts()` objects.
+- A series can be decomposed as $X_t = T_t + S_t + C_t + I_t$. Forecasting
+  treats each component differently: deterministic parts are extrapolated,
+  stochastic parts decay toward their mean.
+- Point forecasts of a stationary component converge on the mean, which is why
+  they look smoother than the data and why intervals matter.
+
+## Looking ahead {#ts-looking-ahead}
+
+Every series in this chapter was plotted and described, but none was modelled.
+Before we can model one we need to know whether its statistical properties stay
+put — whether its mean and variance are the same at the end of the sample as at
+the beginning.
+
+That property is called **stationarity**, and it turns out to be the dividing
+line of the whole subject. On one side, the familiar machinery of Volume II
+works with minor modification. On the other, it fails so badly that two
+unrelated series can appear strongly related, with a $t$ statistic of 10 and an
+$R^2$ of 0.95. Chapter \@ref(stationarity) explains why, and what to do about
+it.
