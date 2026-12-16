@@ -1,0 +1,443 @@
+# Unit Root Tests {#unit-roots}
+
+```{r setup-v3-06, include = FALSE}
+source("../_common.R")
+```
+
+Chapter \@ref(stationarity) established that a unit root and a deterministic
+trend look alike and need opposite treatment: difference the first, detrend the
+second, and getting it backwards damages the analysis either way.
+
+This chapter provides the test that tells them apart. It also explains why that
+test is weaker than its ubiquity suggests, and why a single ADF result is rarely
+enough to settle anything.
+
+## Why the usual t test fails {#ur-why}
+
+The question looks like an ordinary hypothesis test. Write an AR(1),
+
+$$
+y_t = \rho y_{t-1} + e_t,
+$$
+
+and ask whether $\rho = 1$. Estimate $\hat\rho$, form
+$(\hat\rho - 1)/\mathrm{se}(\hat\rho)$, compare with $-1.645$, done.
+
+It is not done, because that statistic does not have a $t$ distribution under
+the null. The reason is structural: *under the null the series is
+non-stationary*, so the regressor $y_{t-1}$ has a variance that grows with $t$
+rather than settling down. The central limit theorem arguments behind the usual
+asymptotics simply do not apply.
+
+It is easier to see than to argue. Simulate the null — a true random walk — many
+times, and look at where the statistic actually falls.
+
+```{r ur-null-distribution, cache = TRUE, fig.height = 3.4, fig.cap = "The Dickey-Fuller null distribution against a standard normal. The correct critical value is far to the left."}
+library(ggplot2)
+set.seed(4321)
+
+df_stat <- function(n = 200) {
+  y <- cumsum(rnorm(n))                 # a random walk: the null is true
+  dy <- diff(y)
+  ylag <- y[-n]
+  m <- summary(lm(dy ~ ylag))           # Delta y on lagged level
+  coef(m)["ylag", "t value"]
+}
+
+stats <- replicate(5000, df_stat())
+
+round(c(`5% quantile`   = unname(quantile(stats, 0.05)),
+        `normal 5%`     = qnorm(0.05),
+        `rejection rate if -1.645 used` = mean(stats < -1.645)), 3)
+```
+
+```{r ur-null-plot, fig.height = 3.2, echo = FALSE, fig.cap = "Simulated Dickey-Fuller distribution (bars) against the standard normal (line)."}
+ggplot(data.frame(s = stats), aes(s)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 70,
+                 fill = book_palette$fill, colour = "white", linewidth = 0.2) +
+  stat_function(fun = dnorm, colour = book_palette$ink, linewidth = 0.7) +
+  geom_vline(xintercept = quantile(stats, 0.05), colour = book_palette$reject,
+             linetype = "dashed", linewidth = 0.8) +
+  geom_vline(xintercept = qnorm(0.05), colour = book_palette$accent,
+             linetype = "dotted", linewidth = 0.8) +
+  annotate("text", x = quantile(stats, 0.05) - 0.75, y = 0.3,
+           label = "DF 5%", colour = book_palette$reject, size = 3.2) +
+  annotate("text", x = qnorm(0.05) + 0.72, y = 0.38,
+           label = "normal 5%", colour = book_palette$accent, size = 3.2) +
+  labs(x = "t statistic under the null", y = "Density") +
+  theme_book()
+```
+
+The simulated 5% quantile is $-2.876$, not $-1.645$. Using the normal critical
+value would reject the null **46% of the time when it is true** — nine times the
+nominal rate. The distribution is shifted well to the left and skewed, so the
+error is not a minor calibration issue; a test you believed had a 5% false
+positive rate would in fact be wrong almost half the time.
+
+::: {.keyidea}
+This is why unit root testing needs its own critical values, tabulated by
+Dickey and Fuller and refined by MacKinnon. The test statistic is computed
+exactly as usual; only the distribution it is compared against changes. Nothing
+in the regression output will warn you, because the output has no way of
+knowing that the coefficient being tested is on a lagged level.
+:::
+
+## The Dickey–Fuller regression {#ur-df}
+
+In practice we rewrite the model so the hypothesis is about a zero coefficient.
+Subtracting $y_{t-1}$ from both sides of $y_t = \rho y_{t-1} + e_t$,
+
+$$
+\Delta y_t = (\rho - 1) y_{t-1} + e_t = \gamma y_{t-1} + e_t,
+$$
+
+so testing $\rho = 1$ becomes testing $\gamma = 0$, and the alternative
+$\rho < 1$ becomes $\gamma < 0$: a one-sided test on an ordinary regression
+coefficient.
+
+**Augmenting.** If the series has richer dynamics than an AR(1), the errors of
+that regression will be autocorrelated, which invalidates the test. The fix is
+to add lagged differences until they are not:
+
+$$
+\Delta y_t = \gamma y_{t-1} + \sum_{j=1}^{p} \delta_j \Delta y_{t-j} + e_t.
+$$
+
+This is the **augmented** Dickey–Fuller (ADF) test. The $\delta_j$ are nuisance
+parameters; $\gamma$ is still the object of interest and the critical values are
+unchanged.
+
+### Three specifications {#ur-three}
+
+The deterministic terms included in the regression change the critical values,
+and getting this choice wrong is the most common error in applied work.
+
+| | Regression | Use when |
+|:--|:--|:--|
+| **None** | $\Delta y_t = \gamma y_{t-1} + \cdots$ | the series has mean zero: returns, demeaned data |
+| **Constant** | $\Delta y_t = \alpha + \gamma y_{t-1} + \cdots$ | the series has a non-zero mean but no trend |
+| **Trend** | $\Delta y_t = \alpha + \beta t + \gamma y_{t-1} + \cdots$ | the series trends |
+
+::: {.watchout}
+The specification must match what the series looks like, and the critical
+values get **more demanding** as terms are added — roughly $-1.95$, $-2.89$ and
+$-3.45$ at 5%. Including a trend when there is none costs power; omitting one
+when there is a trend makes the test almost incapable of rejecting.
+
+The standard advice is to plot the series first and choose accordingly. A
+series that visibly climbs needs the trend specification, whatever that does to
+your chance of rejecting.
+:::
+
+## Choosing the lag length {#ur-lags}
+
+The augmentation order $p$ has to come from somewhere. Three approaches, all
+used in the course materials:
+
+```{r ur-lag-selection, fig.height = 3, fig.cap = "PACF of India's log GDP. The first partial autocorrelation dominates."}
+gdp <- read.csv("../data/india-gdp-annual.csv")
+gdp$lngdp <- log(gdp$gdp)
+
+pacf(gdp$lngdp, lag.max = 10, main = "PACF of log GDP")
+```
+
+```{r ur-varselect}
+suppressMessages(library(vars))
+VARselect(gdp$lngdp, lag.max = 5, type = "const")$selection
+```
+
+The PACF suggests one lag, and every information criterion agrees. A third
+approach tests directly for leftover autocorrelation, adding lags until the
+Breusch–Godfrey test is satisfied — the R equivalent of looping
+`estat bgodfrey` over candidate orders.
+
+```{r ur-bgodfrey}
+suppressMessages(library(lmtest))
+
+lag_k <- function(x, k = 1) c(rep(NA, k), head(x, length(x) - k))
+
+bg_for_p <- function(y, p) {
+  d <- data.frame(dy = c(NA, diff(y)), ylag = lag_k(y))
+  for (j in seq_len(p)) d[[paste0("d", j)]] <- lag_k(d$dy, j)
+  d <- na.omit(d)
+  m <- lm(dy ~ ., data = d)
+  bgtest(m, order = 4)$p.value
+}
+
+round(sapply(1:3, function(p) bg_for_p(gdp$lngdp, p)), 4)
+```
+
+With one lagged difference the Breusch–Godfrey test gives a comfortable
+$p$-value, so one lag suffices.
+
+::: {.watchout}
+Too few lags leaves autocorrelation in the residuals and **over-rejects** —
+finding stationarity that is not there. Too many wastes degrees of freedom and
+**under-rejects**. Since the two errors point in opposite directions, it is
+worth reporting results for a couple of lag lengths rather than one.
+:::
+
+## India's GDP {#ur-india}
+
+Now run the test, in all three specifications, on the level and on the
+difference.
+
+```{r ur-india-levels}
+suppressMessages(library(urca))
+
+adf_table <- function(x, lags = 1) {
+  rows <- lapply(c("none", "drift", "trend"), function(ty) {
+    s <- summary(ur.df(x, type = ty, lags = lags))
+    data.frame(spec = ty,
+               tau = round(s@teststat[1], 3),
+               crit_5pct = s@cval[1, "5pct"],
+               reject = s@teststat[1] < s@cval[1, "5pct"])
+  })
+  do.call(rbind, rows)
+}
+
+adf_table(gdp$lngdp)
+```
+
+```{r ur-india-diff}
+adf_table(diff(gdp$lngdp))
+```
+
+Read these together. In **levels**, no specification rejects: log GDP has a
+unit root. In **first differences**, the constant and trend specifications
+reject decisively ($-5.57$ and $-6.45$), so growth is stationary. Log GDP is
+$I(1)$, and the growth rate is the right object to model — as Chapter
+\@ref(ar-ma) assumed.
+
+::: {.question}
+The "none" specification does not reject even in differences ($-1.70$ against
+$-1.95$). Does that contradict the conclusion?
+:::
+
+::: {.answer}
+No. The "none" specification assumes the differenced series has mean zero, and
+India's GDP growth averages 5% a year. Forcing the regression through the
+origin on a series centred at 5 is a misspecification, exactly as it was in
+Section \@ref(ar-india-growth) — and here it destroys the test's power rather
+than inflating a coefficient.
+
+This is the same mistake wearing a different hat, and it is why the
+specification table above matters more than the test statistic.
+:::
+
+### The DF-GLS refinement {#ur-dfgls}
+
+Elliott, Rothenberg and Stock proposed detrending the series by generalised
+least squares before testing, which raises power appreciably. Stata calls it
+`dfgls`; in R it is `ur.ers()`.
+
+```{r ur-dfgls}
+ers_level <- summary(ur.ers(gdp$lngdp, type = "DF-GLS",
+                            model = "trend", lag.max = 4))
+ers_diff  <- summary(ur.ers(100 * diff(gdp$lngdp), type = "DF-GLS",
+                            model = "constant", lag.max = 4))
+
+round(c(level = ers_level@teststat[1], diff = ers_diff@teststat[1]), 3)
+```
+
+```{r ur-dfgls-crit}
+rbind(level = ers_level@cval[1, ], diff = ers_diff@cval[1, ])
+```
+
+The verdict is the same — $-0.674$ against a 5% value of $-3.03$ in levels, and
+$-2.71$ against $-1.95$ in differences — but reached with a more powerful test.
+
+## A financial series {#ur-apple}
+
+Apple's price is the textbook random walk, and the contrast with its returns is
+stark.
+
+```{r ur-apple}
+apple <- read.csv("../data/apple-stock.csv")
+apple$lnp <- log(apple$close)
+
+adf_table(apple$lnp)
+```
+
+```{r ur-apple-returns}
+adf_table(diff(apple$lnp))
+```
+
+The log price does not reject in any specification. The returns reject at
+$-27$, which is not a borderline call.
+
+::: {.intuition}
+The asymmetry in those numbers is worth pausing on. A unit root test on a
+genuinely stationary series with 1,400 observations produces a statistic of
+$-27$ against a critical value of $-2.86$: there is no ambiguity whatsoever.
+When a test *can* reject, it rejects emphatically. Borderline results — which
+is to say most results on macroeconomic data — usually mean the sample is too
+short to tell, not that the truth is marginal.
+:::
+
+## Two traps {#ur-traps}
+
+### Stata's `drift` option is a different test {#ur-drift}
+
+This one has consequences for reading the course materials, so it is worth
+being precise about.
+
+Stata's `dfuller` has four mutually exclusive options: `noconstant`, the
+default, `trend`, and `drift`. The first three map onto R's `type = "none"`,
+`"drift"` and `"trend"`. The fourth does not map onto anything, and the names
+make it easy to assume it does.
+
+`dfuller x, drift` runs **the same regression** as the default — a constant, no
+trend — but assumes a non-zero drift under the alternative and therefore
+reports a $p$-value from the **$t$ distribution** rather than the Dickey–Fuller
+distribution. Rejection becomes far easier.
+
+Here is the practical size of the difference, using the US unemployment rate.
+
+```{r ur-drift-demo}
+pc <- read.csv("../data/us-phillips-curve.csv")
+pc <- pc[!is.na(pc$inflation), ]
+
+s   <- summary(ur.df(pc$unrate, type = "drift", lags = 1))
+tau <- s@teststat[1]
+
+round(c(
+  tau                     = tau,
+  `Dickey-Fuller 5% crit` = s@cval[1, "5pct"],
+  `t-distribution 5% crit`= qt(0.05, nrow(pc) - 3),
+  `p-value from t`        = pt(tau, nrow(pc) - 3)
+), 4)
+```
+
+The statistic is $-2.761$. Against the Dickey–Fuller critical value of $-2.88$
+it does **not** reject — unemployment has a unit root. Against the
+$t$ distribution the $p$-value is 0.003 and it rejects comfortably.
+
+::: {.watchout}
+Same data, same regression, same statistic, opposite conclusions. The course
+notes for the Phillips curve VAR record that both unemployment and inflation
+are "stationary around a constant mean", which is what `dfuller, drift`
+reports; against the conventional critical values neither series rejects.
+
+R's `ur.df(type = "drift")` is the Dickey–Fuller version, the conservative one,
+and is what this book uses. If you want to reproduce Stata's `drift` output,
+compute the $t$-distribution $p$-value as above — but be aware that you are
+then using a test which assumes something quite specific about the alternative.
+:::
+
+### The test has very little power {#ur-power}
+
+The deeper problem is that an ADF test struggles to distinguish $\rho = 0.95$
+from $\rho = 1$ in samples of the size macroeconomics provides.
+
+```{r ur-power-mc, cache = TRUE}
+set.seed(777)
+
+reject_rate <- function(rho, n, reps = 1000) {
+  mean(replicate(reps, {
+    y <- numeric(n); e <- rnorm(n)
+    for (t in 2:n) y[t] <- rho * y[t - 1] + e[t]
+    s <- suppressWarnings(summary(ur.df(y, type = "drift", lags = 1)))
+    s@teststat[1] < s@cval[1, "5pct"]
+  }))
+}
+
+grid <- expand.grid(rho = c(0.80, 0.90, 0.95, 0.99), n = c(60, 200))
+grid$power <- mapply(reject_rate, grid$rho, grid$n)
+grid
+```
+
+```{r ur-power-plot, fig.height = 3.1, echo = FALSE, fig.cap = "Power of the ADF test. With 60 observations the test cannot distinguish a persistent stationary series from a random walk."}
+grid$n_lab <- paste0("n = ", grid$n)
+ggplot(grid, aes(rho, power, colour = n_lab, group = n_lab)) +
+  geom_hline(yintercept = 0.05, linetype = "dotted", colour = "grey50") +
+  geom_line(linewidth = 0.8) + geom_point(size = 2) +
+  scale_colour_manual(values = c(book_palette$accent, book_palette$reject)) +
+  labs(x = expression(rho), y = "Rejection rate", colour = NULL) +
+  theme_book() + theme(legend.position = "top")
+```
+
+With 60 observations — about what annual post-independence Indian data provides
+— the test rejects a true $\rho = 0.95$ just **8%** of the time, barely above
+the 5% it would reject by chance alone. At $\rho = 0.99$ it is 5.6%: the test is
+effectively blind. Even with 200 observations, $\rho = 0.95$ is detected only
+29% of the time.
+
+So "we fail to reject a unit root" and "we cannot tell" are, in samples this
+size, very nearly the same statement.
+
+::: {.keyidea}
+**Failing to reject a unit root is not evidence that there is one.** It is
+frequently just evidence that the sample is short. The null and the
+near-alternative are nearly observationally equivalent, and no amount of care
+in running the test can repair that.
+
+In practice this means: report the test, but do not let a single $p$-value
+carry an argument. Check whether the conclusion survives different
+specifications and lag lengths, use the more powerful DF-GLS, and ask whether
+economic reasoning favours one answer. If differencing and detrending lead to
+the same substantive conclusion, say so and move on; if they do not, that
+tension is a finding worth reporting rather than hiding.
+:::
+
+::: {.deeper}
+There is a further problem that Chapter \@ref(structural-breaks) takes up. A
+stationary series whose mean shifts once partway through the sample will look
+like a unit root to an ADF test — the test has essentially no power against
+that alternative. Perron's 1989 argument was that much of the apparent evidence
+for unit roots in macroeconomic series is really evidence of structural breaks,
+and the two are very hard to separate.
+:::
+
+## The Stata-to-R mapping {#ur-mapping}
+
+| Stata | R |
+|:--|:--|
+| `dfuller x, noconstant lags(p)` | `ur.df(x, type = "none", lags = p)` |
+| `dfuller x, lags(p)` *(default)* | `ur.df(x, type = "drift", lags = p)` |
+| `dfuller x, trend lags(p)` | `ur.df(x, type = "trend", lags = p)` |
+| `dfuller x, drift lags(p)` | same regression, $p$-value from `pt()` — see above |
+| `dfuller x, lags(p) regress` | `summary(ur.df(...))` shows the regression |
+| `dfgls x, maxlag(k) trend` | `ur.ers(x, type = "DF-GLS", model = "trend", lag.max = k)` |
+| `dfgls x, maxlag(k)` | `ur.ers(x, type = "DF-GLS", model = "constant", lag.max = k)` |
+| `varsoc x` | `VARselect(x, lag.max = 4, type = "const")` |
+| `estat bgodfrey, lags(...)` | `lmtest::bgtest(m, order = ...)` |
+
+Two differences to keep in mind. `ur.df()` prints the statistic and a table of
+critical values but **no $p$-value**, so you compare by hand; `tseries::adf.test()`
+does give a $p$-value but always includes a trend and chooses its own lag
+length, which makes it unsuitable when you need to control the specification.
+And `VARselect()` defaults to `lag.max = 10` where Stata's `varsoc` uses 4, so
+the two will disagree unless you set it explicitly.
+
+## Summary {#ur-summary}
+
+- Under a unit root null, the $t$ statistic does **not** have a $t$
+  distribution. Simulation puts the 5% critical value at $-2.876$ rather than
+  $-1.645$; using the normal value rejects **46%** of the time when the null is
+  true.
+- The **ADF regression** is $\Delta y_t = \gamma y_{t-1} + \sum \delta_j \Delta y_{t-j} + e_t$,
+  testing $\gamma = 0$. Lagged differences remove residual autocorrelation.
+- The **specification matters**: none, constant, or trend, with 5% critical
+  values near $-1.95$, $-2.89$ and $-3.45$. Match it to the series, and note
+  that the "none" option on a series with a non-zero mean destroys power.
+- India's log GDP is $I(1)$: no rejection in levels, decisive rejection in
+  differences. Apple's log price likewise, with returns rejecting at $-27$.
+- **Stata's `drift` option reports a $t$-distribution $p$-value**, not a
+  Dickey–Fuller one, and so rejects much more readily. It has no direct R
+  equivalent.
+- The test has **almost no power** against $\rho$ near 1. At $n = 60$ it rejects
+  a true $\rho = 0.95$ only 8% of the time, against a 5% size. Failing to reject
+  is not evidence of a unit root.
+
+## Looking ahead {#ur-looking-ahead}
+
+The power problem has a specific and important cause, flagged above: a
+stationary series whose mean jumps partway through the sample is nearly
+indistinguishable, to an ADF test, from a series with a unit root.
+
+That observation reframes a large part of the unit root literature, and it
+matters enormously for Indian macroeconomic data, where 1991 is an obvious
+candidate for such a jump. The next chapter takes up structural breaks: how to
+test for one when you know the date, how to find one when you do not, and what
+either does to the conclusions of this chapter.

@@ -1,0 +1,522 @@
+# Vector Autoregression {#var}
+
+```{r setup-v3-08, include = FALSE}
+source("../_common.R")
+suppressMessages({
+  library(ggplot2)
+  library(urca)
+  library(vars)
+})
+```
+
+Every model so far has had one equation and one dependent variable. Economics
+seldom works that way. Inflation and unemployment move together; so do money,
+prices and output; so do interest rates and inflation. In each case it is not
+obvious which variable should sit on the left-hand side.
+
+The **vector autoregression** refuses to choose. Every variable is explained by
+the lagged values of every variable, including its own, and the system is
+estimated as a whole.
+
+## The structure {#var-structure}
+
+With two variables and one lag:
+
+$$
+\begin{aligned}
+y_{1t} &= c_1 + a_{11} y_{1,t-1} + a_{12} y_{2,t-1} + e_{1t} \\
+y_{2t} &= c_2 + a_{21} y_{1,t-1} + a_{22} y_{2,t-1} + e_{2t}
+\end{aligned}
+$$
+
+or in matrix form, with $\mathbf{y}_t = (y_{1t}, y_{2t})'$,
+
+$$
+\mathbf{y}_t = \mathbf{c} + A_1 \mathbf{y}_{t-1} + \mathbf{e}_t,
+\qquad \mathbf{e}_t \sim (\mathbf{0}, \Sigma).
+$$
+
+A VAR($p$) extends this to $p$ lags, with coefficient matrices
+$A_1, \ldots, A_p$. With $k$ variables and $p$ lags there are $k(kp + 1)$
+coefficients — twelve even in the modest case of two variables and three lags,
+which is why VARs consume degrees of freedom quickly.
+
+::: {.keyidea}
+A VAR is agnostic about causal direction by construction. Nothing is
+exogenous, nothing is "the" dependent variable. This is simultaneously its
+great strength — it imposes almost no theory — and the source of its central
+difficulty, which Section \@ref(var-irf) confronts.
+:::
+
+Three things the structure buys you:
+
+1. **No exogeneity assumption.** You need not decide in advance which variable
+   drives which.
+2. **Dynamics come free.** Each variable responds to the whole history of the
+   system, with lag patterns estimated rather than imposed.
+3. **It forecasts well.** VARs routinely outperform large structural models out
+   of sample, precisely because they impose so little.
+
+### Why OLS, equation by equation {#var-ols}
+
+A system of simultaneous equations usually requires systems methods. A VAR does
+not, and the reason is worth understanding.
+
+Seemingly unrelated regression improves on equation-by-equation OLS when the
+equations have *different* regressors and correlated errors. In a VAR every
+equation has **exactly the same** regressors — the same lags of the same
+variables. In that special case generalised least squares collapses to OLS, so
+running each equation separately is already efficient.
+
+::: {.watchout}
+The errors $e_{1t}$ and $e_{2t}$ are still **contemporaneously correlated**:
+$\Sigma$ is not diagonal. OLS remains efficient for the coefficients, but that
+correlation does not go away, and it is precisely what makes impulse responses
+ambiguous. Hold on to it.
+:::
+
+## Fitting a VAR {#var-fitting}
+
+The course example is the Phillips curve relationship between inflation and
+unemployment, using US quarterly data from 1960 to 2000.
+
+```{r var-data, fig.height = 4.4, fig.cap = "US quarterly inflation and unemployment, 1960-2000."}
+pc <- read.csv("../data/us-phillips-curve.csv")
+pc <- pc[!is.na(pc$inflation), ]
+pc$date <- as.Date(pc$date)
+
+p1 <- ggplot(pc, aes(date, inflation)) +
+  geom_line(colour = book_palette$accent, linewidth = 0.6) +
+  labs(title = "Inflation (GDP deflator, % per quarter)",
+       x = NULL, y = NULL) + theme_book()
+
+p2 <- ggplot(pc, aes(date, unrate)) +
+  geom_line(colour = book_palette$reject, linewidth = 0.6) +
+  labs(title = "Unemployment rate (%)", x = NULL, y = NULL) + theme_book()
+
+gridExtra::grid.arrange(p1, p2, ncol = 1)
+```
+
+### Step 1: check for unit roots {#var-step1}
+
+A VAR in levels requires the variables to be stationary. If they are not — and
+if they are cointegrated — Chapter \@ref(cointegration) has the right tool.
+
+```{r var-unitroots}
+adf_table <- function(x, lags = 1) {
+  do.call(rbind, lapply(c("drift", "trend"), function(ty) {
+    s <- summary(ur.df(x, type = ty, lags = lags))
+    data.frame(spec = ty, tau = round(s@teststat[1], 3),
+               crit_5pct = s@cval[1, "5pct"],
+               reject = s@teststat[1] < s@cval[1, "5pct"])
+  }))
+}
+
+rbind(cbind(series = "unrate",    adf_table(pc$unrate)),
+      cbind(series = "inflation", adf_table(pc$inflation)))
+```
+
+Neither series rejects the unit root null at 5%, though unemployment is close
+($-2.761$ against $-2.88$).
+
+::: {.watchout}
+This is the case discussed in Section \@ref(ur-drift). The course notes record
+both series as stationary, which is what `dfuller, drift` reports using
+$t$ critical values; against Dickey–Fuller values neither rejects.
+
+Both readings are defensible for these series, and the ADF test has little
+power to separate them. We proceed in levels, following the original analysis,
+but a reader who concluded these were $I(1)$ would reasonably want the
+cointegration analysis of the next chapter instead. Saying which choice was made
+and why is more useful than pretending the test settled it.
+:::
+
+### Step 2: choose the lag length {#var-step2}
+
+```{r var-lagselect}
+y <- as.matrix(pc[, c("unrate", "inflation")])
+VARselect(y, lag.max = 4, type = "const")$selection
+```
+
+AIC, HQ and FPE select three lags; SC (the Schwarz/Bayesian criterion) selects
+two. We use three, as the course materials do.
+
+::: {.inr}
+`VARselect()` defaults to `lag.max = 10` while Stata's `varsoc` defaults to 4.
+With `lag.max = 8` here, AIC selects **five** rather than three. The lag chosen
+is partly an artefact of the search range, which is a good reason to state the
+range you used.
+:::
+
+### Step 3: estimate {#var-step3}
+
+```{r var-estimate}
+v3 <- VAR(y, p = 3, type = "const")
+
+round(coef(v3)$unrate, 4)
+```
+
+```{r var-estimate-infl}
+round(coef(v3)$inflation, 4)
+```
+
+Twelve coefficients and two intercepts. Reading them individually is rarely
+informative — the lag-2 coefficient on inflation in the unemployment equation
+has no standalone interpretation. VARs are read through the three summaries
+that follow.
+
+### Step 4: check stability {#var-step4}
+
+A VAR is stable if the eigenvalues of its companion matrix all lie **inside**
+the unit circle. This is Stata's `varstable`.
+
+```{r var-stability}
+round(roots(v3), 4)
+```
+
+The largest modulus is 0.935 — inside the circle, so the system is stable, but
+close enough to one that shocks will be highly persistent.
+
+::: {.watchout}
+Note the convention, as flagged in Chapter \@ref(stationarity). `roots()`
+reports companion eigenvalues, which must be **less** than one. The
+characteristic roots of Chapter \@ref(stationarity) must be **greater** than
+one. They are reciprocals of each other.
+:::
+
+## Granger causality {#var-granger}
+
+$X$ **Granger-causes** $Y$ if past values of $X$ help predict $Y$ beyond what
+past values of $Y$ already provide. It is a joint test that the coefficients on
+all lags of $X$ in the $Y$ equation are zero.
+
+```{r var-granger-test}
+g_unrate    <- causality(v3, cause = "unrate")$Granger
+g_inflation <- causality(v3, cause = "inflation")$Granger
+
+data.frame(
+  cause = c("unrate", "inflation"),
+  F = round(c(g_unrate$statistic, g_inflation$statistic), 3),
+  df = c(g_unrate$parameter[1], g_inflation$parameter[1]),
+  p = signif(c(g_unrate$p.value, g_inflation$p.value), 3)
+)
+```
+
+Both directions reject. Lagged unemployment helps predict inflation
+($F = 6.07$, $p = 0.0005$) and lagged inflation helps predict unemployment
+($F = 7.49$, $p < 0.0001$). The relationship is bidirectional in the Granger
+sense.
+
+::: {.watchout}
+**"Granger causality" is not causality.** The name is unfortunate and has
+misled generations of readers. The test establishes *predictive* content and
+nothing more.
+
+Two standard ways it misleads. If both variables respond to a third, omitted
+variable with different lags, each will appear to Granger-cause the other.
+And if agents are forward-looking, $Y$ may Granger-cause $X$ precisely because
+$Y$ *anticipates* $X$ — consumption falls before a recession because people
+expect it, which makes consumption Granger-cause output while the causal
+direction runs the other way.
+
+Report it as "helps predict", never as "causes".
+:::
+
+::: {.deeper}
+The course notes record $\chi^2$ values of 64.00 and 7.58 for this test. The
+figures here, computed from the rebuilt data, are $F = 7.49$ and $6.07$, which
+correspond to $\chi^2$ of 22.5 and 18.2. The bidirectional conclusion is the
+same in both, but the magnitudes differ, and the ones in this chapter are the
+ones the code above produces. Note also that `vars::causality()` reports an
+$F$ statistic where Stata's `vargranger` reports $\chi^2 = F \times \mathrm{df}$;
+the two differ by the degrees-of-freedom factor even on identical data.
+:::
+
+## Impulse response functions {#var-irf}
+
+The most useful output of a VAR: if one variable receives a one-off shock,
+what happens to all of them over the following periods?
+
+Here the correlated errors come back to matter. Suppose $e_{1t}$ and $e_{2t}$
+are correlated, as they almost always are. "A shock to $e_{1t}$ alone" is then
+not a well-defined experiment — in the data, shocks to the two arrive together.
+To trace a response we must first decide how to split the contemporaneous
+correlation between the variables. This is the **identification problem**.
+
+The standard device is a **Cholesky decomposition**, which imposes a recursive
+ordering: the first variable may affect the second within the period, but not
+the reverse. Shocks so constructed are **orthogonalised**, which is what
+Stata's `oirf` means.
+
+```{r var-irf-compute, cache = TRUE}
+set.seed(1)
+irf_u <- irf(v3, impulse = "unrate", response = "inflation",
+             n.ahead = 12, boot = TRUE, runs = 200)
+irf_i <- irf(v3, impulse = "inflation", response = "unrate",
+             n.ahead = 12, boot = TRUE, runs = 200)
+```
+
+```{r var-irf-plot, fig.height = 3.4, fig.cap = "Orthogonalised impulse responses with 95% bootstrap bands, ordering unemployment first."}
+as_df <- function(ir, imp, resp, label) {
+  data.frame(h = 0:12,
+             est = as.numeric(ir$irf[[imp]]),
+             lo  = as.numeric(ir$Lower[[imp]]),
+             hi  = as.numeric(ir$Upper[[imp]]),
+             panel = label)
+}
+
+irf_df <- rbind(
+  as_df(irf_u, "unrate", "inflation", "Shock to unemployment -> inflation"),
+  as_df(irf_i, "inflation", "unrate", "Shock to inflation -> unemployment")
+)
+
+ggplot(irf_df, aes(h, est)) +
+  geom_hline(yintercept = 0, colour = "grey55") +
+  geom_ribbon(aes(ymin = lo, ymax = hi), fill = book_palette$fill,
+              alpha = 0.5) +
+  geom_line(colour = book_palette$accent, linewidth = 0.8) +
+  facet_wrap(~ panel, scales = "free_y") +
+  labs(x = "Quarters after the shock", y = "Response") +
+  theme_book()
+```
+
+```{r var-irf-values}
+round(as.numeric(irf_u$irf$unrate), 4)
+```
+
+A one-standard-deviation shock to unemployment lowers inflation. The effect
+begins near zero, deepens to about $-0.09$ percentage points by the fourth
+quarter, and **stays there** — the cumulative effect over twelve quarters is
+$-1.04$.
+
+That persistence is consistent with the largest companion eigenvalue of 0.935:
+a system that close to a unit root takes a very long time to return to
+equilibrium.
+
+::: {.deeper}
+The course notes describe this response as oscillating with diminishing
+amplitude and returning to zero by quarters 10–12. The computed response does
+not oscillate and has not returned to zero by quarter 12. The sign and the
+economic reading — higher unemployment pushes inflation down, as the Phillips
+curve implies — are the same; the dynamics are not. The figures plotted above
+are what the code produces.
+:::
+
+### Ordering matters, and it is a choice {#var-ordering}
+
+The Cholesky device requires an ordering, and the ordering is an assumption
+about which variable can move first within a quarter. It is not estimated and
+the data cannot check it.
+
+```{r var-ordering-test, cache = TRUE}
+set.seed(1)
+y_rev <- as.matrix(pc[, c("inflation", "unrate")])   # order reversed
+v3_rev <- VAR(y_rev, p = 3, type = "const")
+
+irf_rev <- irf(v3_rev, impulse = "unrate", response = "inflation",
+               n.ahead = 12, boot = FALSE)
+
+round(rbind(
+  `unemployment first` = as.numeric(irf_u$irf$unrate)[1:6],
+  `inflation first`    = as.numeric(irf_rev$irf$unrate)[1:6]
+), 4)
+```
+
+The impact responses differ: $-0.0165$ against $0$ exactly. The second ordering
+*imposes* that an unemployment shock cannot affect inflation within the same
+quarter, which is an economic claim, not a finding.
+
+::: {.watchout}
+Here the orderings give similar answers after the first period, so little hangs
+on the choice. That is luck, not a general result — with strongly correlated
+residuals the two can differ substantially throughout.
+
+Minimum standards: state the ordering, justify it (slow-moving variables
+first is the usual argument), and report whether the conclusions survive
+reversing it. A paper that reports orthogonalised IRFs without naming its
+ordering has omitted part of the specification.
+:::
+
+## Forecast error variance decomposition {#var-fevd}
+
+The third summary asks: of the uncertainty in forecasting a variable $h$
+periods ahead, what fraction traces to each shock?
+
+```{r var-fevd}
+fe <- fevd(v3, n.ahead = 12)
+
+round(rbind(
+  `unrate eqn, h=1`  = fe$unrate[1, ],
+  `unrate eqn, h=4`  = fe$unrate[4, ],
+  `unrate eqn, h=12` = fe$unrate[12, ]
+), 3)
+```
+
+```{r var-fevd-inflation}
+round(rbind(
+  `inflation eqn, h=1`  = fe$inflation[1, ],
+  `inflation eqn, h=4`  = fe$inflation[4, ],
+  `inflation eqn, h=12` = fe$inflation[12, ]
+), 3)
+```
+
+At a one-quarter horizon each variable is explained almost entirely by its own
+shocks — unavoidable given the Cholesky ordering, which forces the first
+variable's impact share to 1. As the horizon lengthens the shares shift
+substantially: by twelve quarters, inflation shocks account for **34.2%** of
+the forecast variance of unemployment, and unemployment shocks for **26.4%** of
+that of inflation.
+
+::: {.keyidea}
+FEVD answers "how much does this shock matter?" where Granger causality answers
+"does it matter at all?" and the IRF answers "in which direction, and for how
+long?". The three are complementary, and a VAR is normally reported with all of
+them. Like the IRF, the FEVD depends on the ordering.
+:::
+
+## A second example: inflation and the repo rate {#var-india}
+
+India's monthly CPI inflation and the RBI's repo rate, 1968 to 2023, make a
+sharper case, and show what the preliminary tests are for.
+
+```{r var-india-data, fig.height = 4.3, fig.cap = "India: monthly CPI inflation and the RBI repo rate."}
+ind <- read.csv("../data/india-cpi-repo.csv")
+ind <- ind[!is.na(ind$cpi), ]
+ind$date <- as.Date(ind$date)
+
+p1 <- ggplot(ind, aes(date, cpi)) +
+  geom_hline(yintercept = 0, colour = "grey70") +
+  geom_line(colour = book_palette$accent, linewidth = 0.4) +
+  labs(title = "CPI inflation (% per month)", x = NULL, y = NULL) + theme_book()
+
+p2 <- ggplot(ind, aes(date, repo)) +
+  geom_line(colour = book_palette$reject, linewidth = 0.6) +
+  labs(title = "Repo rate (%)", x = NULL, y = NULL) + theme_book()
+
+gridExtra::grid.arrange(p1, p2, ncol = 1)
+```
+
+The two series are plainly different in character: inflation oscillates around
+a stable mean, the repo rate drifts in long swings.
+
+```{r var-india-adf}
+rbind(cbind(series = "cpi",  adf_table(ind$cpi)),
+      cbind(series = "repo", adf_table(ind$repo)),
+      cbind(series = "d.repo", adf_table(diff(ind$repo))))
+```
+
+Inflation is stationary ($-13.3$), the repo rate is not ($-1.63$), and its
+first difference is ($-18.3$). So the repo rate is $I(1)$ and inflation is
+$I(0)$ — they are integrated of different orders, and a VAR in levels would mix
+them illegitimately. We put the repo rate in differences.
+
+```{r var-india-fit}
+Y <- cbind(cpi = ind$cpi[-1], dir = diff(ind$repo))
+VARselect(Y, lag.max = 4, type = "const")$selection
+```
+
+```{r var-india-var}
+v_ind <- VAR(Y, p = 1, type = "const")
+round(roots(v_ind), 4)
+```
+
+SC selects one lag and the system is comfortably stable.
+
+```{r var-india-granger}
+gc <- causality(v_ind, cause = "cpi")$Granger
+gd <- causality(v_ind, cause = "dir")$Granger
+
+data.frame(
+  direction = c("inflation -> repo change", "repo change -> inflation"),
+  F = round(c(gc$statistic, gd$statistic), 3),
+  p = signif(c(gc$p.value, gd$p.value), 3)
+)
+```
+
+This result is one-directional and economically legible. Inflation helps predict
+changes in the repo rate ($F = 6.53$, $p = 0.011$): the RBI responds to
+inflation, which is what a central bank with an inflation mandate should do.
+But repo rate changes do **not** help predict inflation ($F = 0.06$,
+$p = 0.80$).
+
+::: {.question}
+Should we conclude that Indian monetary policy does not affect inflation?
+:::
+
+::: {.answer}
+No, and the reasons are a good summary of this chapter's limitations.
+
+**Transmission is slow.** Monetary policy is thought to act on inflation over
+roughly four to eight quarters. A VAR with **one monthly lag** cannot see past
+next month. The lag length was chosen by a statistical criterion, not by the
+economics of transmission.
+
+**Policy responds to forecasts.** If the RBI raises rates whenever it expects
+inflation, and succeeds in preventing it, the data will show rate rises followed
+by stable inflation. Successful stabilisation hides its own effect — this is
+the classic simultaneity problem of monetary policy evaluation, and it is why
+the field uses narrative and high-frequency identification rather than plain
+VARs.
+
+**Granger causality is prediction.** Even a clean rejection would only have
+established predictive content.
+
+What the test legitimately shows is the **reaction function**: the RBI responds
+to inflation. The absence of the reverse finding is not evidence of
+ineffectiveness.
+:::
+
+## The Stata-to-R mapping {#var-mapping}
+
+| Stata | R (`vars`) |
+|:--|:--|
+| `varsoc y1 y2` | `VARselect(Y, lag.max = 4, type = "const")` |
+| `var y1 y2, lags(1/3)` | `VAR(Y, p = 3, type = "const")` |
+| `varstable` | `roots(v)` — modulus **< 1** |
+| `vargranger` | `causality(v, cause = "y1")$Granger` |
+| `irf create m, step(12)` | `irf(v, n.ahead = 12, boot = TRUE)` |
+| `irf graph oirf, impulse(y1) response(y2)` | `irf(v, impulse = "y1", response = "y2")` then plot |
+| `irf table fevd, ...` | `fevd(v, n.ahead = 12)` |
+| `varbasic y1 y2` | `VAR()` + `irf()` + `fevd()` |
+
+Two differences worth knowing. `vars::irf()` gives **orthogonalised** responses
+by default (`ortho = TRUE`), matching Stata's `oirf` rather than its `irf`; and
+its confidence bands are bootstrapped, so set a seed or they move between runs.
+
+## Summary {#var-summary}
+
+- A **VAR** explains every variable by lags of all variables. It assumes no
+  exogeneity and imposes little theory, which is both its strength and the
+  source of the identification problem.
+- Because every equation has identical regressors, **equation-by-equation OLS
+  is efficient**. The errors remain contemporaneously correlated.
+- The workflow is: unit roots, lag length, estimate, check stability
+  (eigenvalue moduli **< 1**), then Granger causality, IRFs and FEVD.
+- **Granger causality is predictive content, not causality.** Inflation and
+  unemployment Granger-cause each other; in India, inflation Granger-causes repo
+  rate changes but not the reverse.
+- **Impulse responses require an identifying assumption.** The Cholesky ordering
+  is a choice the data cannot check; state it, justify it, and test the reverse.
+- **FEVD** apportions forecast variance across shocks. At twelve quarters,
+  inflation shocks explain 34.2% of the variance of unemployment and
+  unemployment shocks 26.4% of that of inflation.
+- Variables **integrated of different orders** cannot go into a levels VAR
+  together: India's repo rate is $I(1)$ and inflation $I(0)$, so the repo rate
+  enters in differences.
+
+## Looking ahead {#var-looking-ahead}
+
+That last point conceals something important. The rule "difference anything
+that is $I(1)$ before putting it in a VAR" is safe but it can be wasteful, and
+sometimes badly so.
+
+Suppose two series are each $I(1)$, but some linear combination of them is
+$I(0)$ — they wander individually yet never drift far apart, because an
+economic mechanism ties them together. Consumption and income behave this way;
+so, by the quantity theory, do money, prices and output. Differencing both
+series would remove exactly the long-run relationship that is of interest and
+leave only the short-run noise.
+
+Series like these are **cointegrated**, and they need a model that keeps the
+long-run relationship and the short-run dynamics at once. That is the subject
+of the final time series chapter.

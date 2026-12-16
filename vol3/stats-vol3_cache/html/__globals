@@ -1,2 +1,8 @@
 pd-measerr	demean	make_panel
 pd-mc	book_palette	fe_re	make_panel	theme_book
+st-spurious-mc	t
+ur-null-distribution	
+ur-power-mc	
+sb-perron-mc	
+var-irf-compute	irf	v3
+var-ordering-test	irf	irf_u	pc

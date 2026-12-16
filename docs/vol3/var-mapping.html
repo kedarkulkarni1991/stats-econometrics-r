@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="" xml:lang="">
+<head>
+
+  <meta charset="utf-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <title>8.7 The Stata-to-R mapping | Advanced Econometrics</title>
+  <meta name="description" content="<p>Volume III of four. Panel data, time series, and outcomes that are binary or
+bounded: the cases the classical regression model cannot handle as it stands.</p>" />
+  <meta name="generator" content="bookdown 0.47 and GitBook 2.6.7" />
+
+  <meta property="og:title" content="8.7 The Stata-to-R mapping | Advanced Econometrics" />
+  <meta property="og:type" content="book" />
+  
+  <meta property="og:description" content="<p>Volume III of four. Panel data, time series, and outcomes that are binary or
+bounded: the cases the classical regression model cannot handle as it stands.</p>" />
+  <meta name="github-repo" content="kedarkulkarni1991/stats-econometrics-r" />
+
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="8.7 The Stata-to-R mapping | Advanced Econometrics" />
+  
+  <meta name="twitter:description" content="<p>Volume III of four. Panel data, time series, and outcomes that are binary or
+bounded: the cases the classical regression model cannot handle as it stands.</p>" />
+  
+
+<meta name="author" content="Kedar Kulkarni" />
+
+
+
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  
+  
+<link rel="prev" href="var-india.html"/>
+<link rel="next" href="var-summary.html"/>
+<script src="libs/jquery-3.6.0/jquery-3.6.0.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/fuse.js@6.4.6/dist/fuse.min.js"></script>
+<link href="libs/gitbook-2.6.7/css/style.css" rel="stylesheet" />
+<link href="libs/gitbook-2.6.7/css/plugin-table.css" rel="stylesheet" />
+<link href="libs/gitbook-2.6.7/css/plugin-bookdown.css" rel="stylesheet" />
+<link href="libs/gitbook-2.6.7/css/plugin-highlight.css" rel="stylesheet" />
+<link href="libs/gitbook-2.6.7/css/plugin-search.css" rel="stylesheet" />
+<link href="libs/gitbook-2.6.7/css/plugin-fontsettings.css" rel="stylesheet" />
+<link href="libs/gitbook-2.6.7/css/plugin-clipboard.css" rel="stylesheet" />
+
+
+
+
+
+
+
+
+<link href="libs/anchor-sections-1.1.0/anchor-sections.css" rel="stylesheet" />
+<link href="libs/anchor-sections-1.1.0/anchor-sections-hash.css" rel="stylesheet" />
+<script src="libs/anchor-sections-1.1.0/anchor-sections.js"></script>
+
+
+<style type="text/css">
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+    color: #aaaaaa;
+  }
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
+div.sourceCode
+  {  background-color: #f8f8f8; }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ef2929; } /* Alert */
+code span.an { color: #8f5902; font-weight: bold; font-style: italic; } /* Annotation */
+code span.at { color: #204a87; } /* Attribute */
+code span.bn { color: #0000cf; } /* BaseN */
+code span.cf { color: #204a87; font-weight: bold; } /* ControlFlow */
+code span.ch { color: #4e9a06; } /* Char */
+code span.cn { color: #8f5902; } /* Constant */
+code span.co { color: #8f5902; font-style: italic; } /* Comment */
+code span.cv { color: #8f5902; font-weight: bold; font-style: italic; } /* CommentVar */
+code span.do { color: #8f5902; font-weight: bold; font-style: italic; } /* Documentation */
+code span.dt { color: #204a87; } /* DataType */
+code span.dv { color: #0000cf; } /* DecVal */
+code span.er { color: #a40000; font-weight: bold; } /* Error */
+code span.ex { } /* Extension */
+code span.fl { color: #0000cf; } /* Float */
+code span.fu { color: #204a87; font-weight: bold; } /* Function */
+code span.im { } /* Import */
+code span.in { color: #8f5902; font-weight: bold; font-style: italic; } /* Information */
+code span.kw { color: #204a87; font-weight: bold; } /* Keyword */
+code span.op { color: #ce5c00; font-weight: bold; } /* Operator */
+code span.ot { color: #8f5902; } /* Other */
+code span.pp { color: #8f5902; font-style: italic; } /* Preprocessor */
+code span.sc { color: #ce5c00; font-weight: bold; } /* SpecialChar */
+code span.ss { color: #4e9a06; } /* SpecialString */
+code span.st { color: #4e9a06; } /* String */
+code span.va { color: #000000; } /* Variable */
+code span.vs { color: #4e9a06; } /* VerbatimString */
+code span.wa { color: #8f5902; font-weight: bold; font-style: italic; } /* Warning */
+</style>
+
+<style type="text/css">
+  
+  div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+</style>
+
+<link rel="stylesheet" href="../css/style.css" type="text/css" />
+</head>
+
+<body>
+
+
+
+  <div class="book without-animation with-summary font-size-2 font-family-1" data-basepath=".">
+
+    <div class="book-summary">
+      <nav role="navigation">
+
+<ul class="summary">
+<li class="toc-logo"><a href="./"><strong>Vol III. Advanced Econometrics</strong></a></li>
+<li class="toc-logo"><a href="../">&#8592; All four volumes</a></li>
+
+<li class="divider"></li>
+<li class="chapter" data-level="" data-path="index.html"><a href="index.html"><i class="fa fa-check"></i>Welcome</a>
+<ul>
+<li class="chapter" data-level="" data-path="the-four-volumes.html"><a href="the-four-volumes.html"><i class="fa fa-check"></i>The four volumes</a></li>
+<li class="chapter" data-level="" data-path="what-this-volume-assumes.html"><a href="what-this-volume-assumes.html"><i class="fa fa-check"></i>What this volume assumes</a></li>
+<li class="chapter" data-level="" data-path="preface.html"><a href="preface.html"><i class="fa fa-check"></i>Preface</a></li>
+<li class="chapter" data-level="" data-path="how-to-use-this-book.html"><a href="how-to-use-this-book.html"><i class="fa fa-check"></i>How to use this book</a>
+<ul>
+<li class="chapter" data-level="" data-path="how-to-use-this-book.html"><a href="how-to-use-this-book.html#read-the-book-in-order"><i class="fa fa-check"></i>Read the book in order</a></li>
+<li class="chapter" data-level="" data-path="how-to-use-this-book.html"><a href="how-to-use-this-book.html#work-through-the-mathematics"><i class="fa fa-check"></i>Work through the mathematics</a></li>
+<li class="chapter" data-level="" data-path="how-to-use-this-book.html"><a href="how-to-use-this-book.html#think-in-words-before-thinking-in-mathematics"><i class="fa fa-check"></i>Think in words before thinking in mathematics</a></li>
+<li class="chapter" data-level="" data-path="how-to-use-this-book.html"><a href="how-to-use-this-book.html#write-the-code-yourself"><i class="fa fa-check"></i>Write the code yourself</a></li>
+<li class="chapter" data-level="" data-path="how-to-use-this-book.html"><a href="how-to-use-this-book.html#think-before-calculating"><i class="fa fa-check"></i>Think before calculating</a></li>
+<li class="chapter" data-level="" data-path="how-to-use-this-book.html"><a href="how-to-use-this-book.html#attempt-the-exercises-first"><i class="fa fa-check"></i>Attempt the exercises first</a></li>
+<li class="chapter" data-level="" data-path="how-to-use-this-book.html"><a href="how-to-use-this-book.html#use-the-book-as-a-reference"><i class="fa fa-check"></i>Use the book as a reference</a></li>
+<li class="chapter" data-level="" data-path="how-to-use-this-book.html"><a href="how-to-use-this-book.html#learn-by-connecting-ideas"><i class="fa fa-check"></i>Learn by connecting ideas</a></li>
+</ul></li>
+<li class="chapter" data-level="" data-path="a-note-on-the-data.html"><a href="a-note-on-the-data.html"><i class="fa fa-check"></i>A note on the data</a></li>
+<li class="chapter" data-level="" data-path="what-you-need.html"><a href="what-you-need.html"><i class="fa fa-check"></i>What you need</a></li>
+<li class="chapter" data-level="" data-path="mathematical-background.html"><a href="mathematical-background.html"><i class="fa fa-check"></i>Mathematical background</a></li>
+<li class="chapter" data-level="" data-path="licence-and-citation.html"><a href="licence-and-citation.html"><i class="fa fa-check"></i>Licence and citation</a></li>
+</ul></li>
+<li class="chapter" data-level="1" data-path="panel-data.html"><a href="panel-data.html"><i class="fa fa-check"></i><b>1</b> Panel Data: Comparing a Unit with Itself</a>
+<ul>
+<li class="chapter" data-level="1.1" data-path="pd-motivation.html"><a href="pd-motivation.html"><i class="fa fa-check"></i><b>1.1</b> The same unit, observed again</a></li>
+<li class="chapter" data-level="1.2" data-path="pd-structure.html"><a href="pd-structure.html"><i class="fa fa-check"></i><b>1.2</b> What panel data look like</a>
+<ul>
+<li class="chapter" data-level="" data-path="pd-structure.html"><a href="pd-structure.html#the-model"><i class="fa fa-check"></i>The model</a></li>
+<li class="chapter" data-level="" data-path="pd-structure.html"><a href="pd-structure.html#two-sources-of-variation"><i class="fa fa-check"></i>Two sources of variation</a></li>
+</ul></li>
+<li class="chapter" data-level="1.3" data-path="pd-pooled.html"><a href="pd-pooled.html"><i class="fa fa-check"></i><b>1.3</b> Why pooling fails</a>
+<ul>
+<li class="chapter" data-level="" data-path="pd-pooled.html"><a href="pd-pooled.html#problem-1-bias"><i class="fa fa-check"></i>Problem 1: bias</a></li>
+<li class="chapter" data-level="" data-path="pd-pooled.html"><a href="pd-pooled.html#problem-2-standard-errors"><i class="fa fa-check"></i>Problem 2: standard errors</a></li>
+<li class="chapter" data-level="" data-path="pd-pooled.html"><a href="pd-pooled.html#seeing-it"><i class="fa fa-check"></i>Seeing it</a></li>
+</ul></li>
+<li class="chapter" data-level="1.4" data-path="pd-fe.html"><a href="pd-fe.html"><i class="fa fa-check"></i><b>1.4</b> The fixed effects estimator</a>
+<ul>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#the-within-transformation"><i class="fa fa-check"></i>The within transformation</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#the-same-number-three-ways"><i class="fa fa-check"></i>The same number, three ways</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#the-degrees-of-freedom"><i class="fa fa-check"></i>The degrees of freedom</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#the-fit"><i class="fa fa-check"></i>The fit</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#the-farm-intercepts"><i class="fa fa-check"></i>The farm intercepts</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#what-the-transformation-throws-away"><i class="fa fa-check"></i>What the transformation throws away</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#fixed-effects-or-first-differences"><i class="fa fa-check"></i>Fixed effects or first differences?</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#fixed-effects-and-measurement-error"><i class="fa fa-check"></i>Fixed effects and measurement error</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#unbalanced-panels-and-attrition"><i class="fa fa-check"></i>Unbalanced panels and attrition</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#inference"><i class="fa fa-check"></i>Inference</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#what-to-remember-about-fixed-effects"><i class="fa fa-check"></i>What to remember about fixed effects</a></li>
+<li class="chapter" data-level="" data-path="pd-fe.html"><a href="pd-fe.html#the-between-estimator"><i class="fa fa-check"></i>The between estimator</a></li>
+</ul></li>
+<li class="chapter" data-level="1.5" data-path="pd-re.html"><a href="pd-re.html"><i class="fa fa-check"></i><b>1.5</b> Random effects</a></li>
+<li class="chapter" data-level="1.6" data-path="pd-hausman.html"><a href="pd-hausman.html"><i class="fa fa-check"></i><b>1.6</b> Fixed or random? The Hausman test</a></li>
+<li class="chapter" data-level="1.7" data-path="pd-cre.html"><a href="pd-cre.html"><i class="fa fa-check"></i><b>1.7</b> Correlated random effects</a>
+<ul>
+<li class="chapter" data-level="" data-path="pd-cre.html"><a href="pd-cre.html#recovering-time-constant-variables"><i class="fa fa-check"></i>Recovering time-constant variables</a></li>
+</ul></li>
+<li class="chapter" data-level="1.8" data-path="pd-mc.html"><a href="pd-mc.html"><i class="fa fa-check"></i><b>1.8</b> All four on trial</a></li>
+<li class="chapter" data-level="1.9" data-path="pd-asi.html"><a href="pd-asi.html"><i class="fa fa-check"></i><b>1.9</b> Real data: profit and scale in Indian states</a>
+<ul>
+<li class="chapter" data-level="" data-path="pd-asi.html"><a href="pd-asi.html#time-matters-too"><i class="fa fa-check"></i>Time matters too</a></li>
+</ul></li>
+<li class="chapter" data-level="1.10" data-path="pd-choosing.html"><a href="pd-choosing.html"><i class="fa fa-check"></i><b>1.10</b> Choosing and using the estimators</a></li>
+<li class="chapter" data-level="1.11" data-path="pd-summary.html"><a href="pd-summary.html"><i class="fa fa-check"></i><b>1.11</b> Summary</a></li>
+<li class="chapter" data-level="1.12" data-path="pd-practice.html"><a href="pd-practice.html"><i class="fa fa-check"></i><b>1.12</b> Practice problems</a>
+<ul>
+<li class="chapter" data-level="" data-path="pd-practice.html"><a href="pd-practice.html#numerical-problems"><i class="fa fa-check"></i>Numerical problems</a></li>
+<li class="chapter" data-level="" data-path="pd-practice.html"><a href="pd-practice.html#r-exercises"><i class="fa fa-check"></i>R exercises</a></li>
+</ul></li>
+<li class="chapter" data-level="1.13" data-path="pd-question-bank.html"><a href="pd-question-bank.html"><i class="fa fa-check"></i><b>1.13</b> Question bank</a>
+<ul>
+<li class="chapter" data-level="" data-path="pd-question-bank.html"><a href="pd-question-bank.html#multiple-choice"><i class="fa fa-check"></i>Multiple choice</a></li>
+<li class="chapter" data-level="" data-path="pd-question-bank.html"><a href="pd-question-bank.html#short-reasoning"><i class="fa fa-check"></i>Short reasoning</a></li>
+<li class="chapter" data-level="" data-path="pd-question-bank.html"><a href="pd-question-bank.html#numerical"><i class="fa fa-check"></i>Numerical</a></li>
+</ul></li>
+<li class="chapter" data-level="1.14" data-path="pd-looking-ahead.html"><a href="pd-looking-ahead.html"><i class="fa fa-check"></i><b>1.14</b> Looking ahead</a></li>
+</ul></li>
+<li class="chapter" data-level="2" data-path="time-series-data.html"><a href="time-series-data.html"><i class="fa fa-check"></i><b>2</b> Time Series Data</a>
+<ul>
+<li class="chapter" data-level="2.1" data-path="ts-motivation.html"><a href="ts-motivation.html"><i class="fa fa-check"></i><b>2.1</b> Why one long series is different</a>
+<ul>
+<li class="chapter" data-level="2.1.1" data-path="ts-motivation.html"><a href="ts-motivation.html#ts-seeing"><i class="fa fa-check"></i><b>2.1.1</b> Seeing the dependence</a></li>
+</ul></li>
+<li class="chapter" data-level="2.2" data-path="ts-iid.html"><a href="ts-iid.html"><i class="fa fa-check"></i><b>2.2</b> i.i.d. and its violations</a></li>
+<li class="chapter" data-level="2.3" data-path="ts-notation.html"><a href="ts-notation.html"><i class="fa fa-check"></i><b>2.3</b> Notation</a></li>
+<li class="chapter" data-level="2.4" data-path="ts-components.html"><a href="ts-components.html"><i class="fa fa-check"></i><b>2.4</b> The components of a series</a>
+<ul>
+<li class="chapter" data-level="2.4.1" data-path="ts-components.html"><a href="ts-components.html#ts-synthetic"><i class="fa fa-check"></i><b>2.4.1</b> A series built from known parts</a></li>
+<li class="chapter" data-level="2.4.2" data-path="ts-components.html"><a href="ts-components.html#ts-forecast"><i class="fa fa-check"></i><b>2.4.2</b> Forecasting a decomposed series</a></li>
+</ul></li>
+<li class="chapter" data-level="2.5" data-path="ts-roadmap.html"><a href="ts-roadmap.html"><i class="fa fa-check"></i><b>2.5</b> Where this volume is going</a></li>
+<li class="chapter" data-level="2.6" data-path="ts-summary.html"><a href="ts-summary.html"><i class="fa fa-check"></i><b>2.6</b> Summary</a></li>
+<li class="chapter" data-level="2.7" data-path="ts-looking-ahead.html"><a href="ts-looking-ahead.html"><i class="fa fa-check"></i><b>2.7</b> Looking ahead</a></li>
+</ul></li>
+<li class="chapter" data-level="3" data-path="stationarity.html"><a href="stationarity.html"><i class="fa fa-check"></i><b>3</b> Stationarity</a>
+<ul>
+<li class="chapter" data-level="3.1" data-path="st-meaning.html"><a href="st-meaning.html"><i class="fa fa-check"></i><b>3.1</b> What stationarity means</a>
+<ul>
+<li class="chapter" data-level="3.1.1" data-path="st-meaning.html"><a href="st-meaning.html#st-seeing"><i class="fa fa-check"></i><b>3.1.1</b> Seeing it and failing to see it</a></li>
+</ul></li>
+<li class="chapter" data-level="3.2" data-path="st-why.html"><a href="st-why.html"><i class="fa fa-check"></i><b>3.2</b> Why it matters</a>
+<ul>
+<li class="chapter" data-level="3.2.1" data-path="st-why.html"><a href="st-why.html#st-spurious"><i class="fa fa-check"></i><b>3.2.1</b> The Granger–Newbold experiment</a></li>
+</ul></li>
+<li class="chapter" data-level="3.3" data-path="st-unit-circle.html"><a href="st-unit-circle.html"><i class="fa fa-check"></i><b>3.3</b> The unit circle</a>
+<ul>
+<li class="chapter" data-level="3.3.1" data-path="st-unit-circle.html"><a href="st-unit-circle.html#st-ar1"><i class="fa fa-check"></i><b>3.3.1</b> AR(1)</a></li>
+<li class="chapter" data-level="3.3.2" data-path="st-unit-circle.html"><a href="st-unit-circle.html#st-ar2"><i class="fa fa-check"></i><b>3.3.2</b> AR(2)</a></li>
+<li class="chapter" data-level="3.3.3" data-path="st-unit-circle.html"><a href="st-unit-circle.html#st-arp"><i class="fa fa-check"></i><b>3.3.3</b> AR(p), and checking it in R</a></li>
+</ul></li>
+<li class="chapter" data-level="3.4" data-path="st-ma.html"><a href="st-ma.html"><i class="fa fa-check"></i><b>3.4</b> Moving average processes and invertibility</a></li>
+<li class="chapter" data-level="3.5" data-path="st-nonstationary.html"><a href="st-nonstationary.html"><i class="fa fa-check"></i><b>3.5</b> Forms of non-stationarity</a>
+<ul>
+<li class="chapter" data-level="3.5.1" data-path="st-nonstationary.html"><a href="st-nonstationary.html#st-differencing"><i class="fa fa-check"></i><b>3.5.1</b> Differencing, and the order of integration</a></li>
+</ul></li>
+<li class="chapter" data-level="3.6" data-path="st-summary.html"><a href="st-summary.html"><i class="fa fa-check"></i><b>3.6</b> Summary</a></li>
+<li class="chapter" data-level="3.7" data-path="st-looking-ahead.html"><a href="st-looking-ahead.html"><i class="fa fa-check"></i><b>3.7</b> Looking ahead</a></li>
+</ul></li>
+<li class="chapter" data-level="4" data-path="ar-ma.html"><a href="ar-ma.html"><i class="fa fa-check"></i><b>4</b> Autoregressive and Moving Average Models</a>
+<ul>
+<li class="chapter" data-level="4.1" data-path="ar-two-ways.html"><a href="ar-two-ways.html"><i class="fa fa-check"></i><b>4.1</b> Two ways of remembering</a></li>
+<li class="chapter" data-level="4.2" data-path="ar-ar1.html"><a href="ar-ar1.html"><i class="fa fa-check"></i><b>4.2</b> The AR(1) model</a></li>
+<li class="chapter" data-level="4.3" data-path="ar-estimating.html"><a href="ar-estimating.html"><i class="fa fa-check"></i><b>4.3</b> Estimating an AR(1)</a>
+<ul>
+<li class="chapter" data-level="4.3.1" data-path="ar-estimating.html"><a href="ar-estimating.html#ar-india-growth"><i class="fa fa-check"></i><b>4.3.1</b> India’s GDP growth: a cautionary case</a></li>
+</ul></li>
+<li class="chapter" data-level="4.4" data-path="ar-arp.html"><a href="ar-arp.html"><i class="fa fa-check"></i><b>4.4</b> The AR(p) model</a></li>
+<li class="chapter" data-level="4.5" data-path="ar-ma-models.html"><a href="ar-ma-models.html"><i class="fa fa-check"></i><b>4.5</b> Moving average models</a></li>
+<li class="chapter" data-level="4.6" data-path="ar-arma.html"><a href="ar-arma.html"><i class="fa fa-check"></i><b>4.6</b> ARMA models</a></li>
+<li class="chapter" data-level="4.7" data-path="ar-irf.html"><a href="ar-irf.html"><i class="fa fa-check"></i><b>4.7</b> Impulse responses</a></li>
+<li class="chapter" data-level="4.8" data-path="ar-forecast.html"><a href="ar-forecast.html"><i class="fa fa-check"></i><b>4.8</b> Forecasting</a></li>
+<li class="chapter" data-level="4.9" data-path="ar-summary.html"><a href="ar-summary.html"><i class="fa fa-check"></i><b>4.9</b> Summary</a></li>
+<li class="chapter" data-level="4.10" data-path="ar-looking-ahead.html"><a href="ar-looking-ahead.html"><i class="fa fa-check"></i><b>4.10</b> Looking ahead</a></li>
+</ul></li>
+<li class="chapter" data-level="5" data-path="arma-selection.html"><a href="arma-selection.html"><i class="fa fa-check"></i><b>5</b> Choosing an ARMA Model</a>
+<ul>
+<li class="chapter" data-level="5.1" data-path="ms-acf.html"><a href="ms-acf.html"><i class="fa fa-check"></i><b>5.1</b> Autocovariance and autocorrelation</a>
+<ul>
+<li class="chapter" data-level="5.1.1" data-path="ms-acf.html"><a href="ms-acf.html#ms-theory-practice"><i class="fa fa-check"></i><b>5.1.1</b> Theory against practice</a></li>
+</ul></li>
+<li class="chapter" data-level="5.2" data-path="ms-reading.html"><a href="ms-reading.html"><i class="fa fa-check"></i><b>5.2</b> Reading the ACF and PACF</a></li>
+<li class="chapter" data-level="5.3" data-path="ms-ic.html"><a href="ms-ic.html"><i class="fa fa-check"></i><b>5.3</b> Information criteria</a>
+<ul>
+<li class="chapter" data-level="5.3.1" data-path="ms-ic.html"><a href="ms-ic.html#ms-outliers"><i class="fa fa-check"></i><b>5.3.1</b> Looking at the data before trusting the criterion</a></li>
+</ul></li>
+<li class="chapter" data-level="5.4" data-path="ms-apple.html"><a href="ms-apple.html"><i class="fa fa-check"></i><b>5.4</b> A second example: daily returns</a></li>
+<li class="chapter" data-level="5.5" data-path="ms-diagnostics.html"><a href="ms-diagnostics.html"><i class="fa fa-check"></i><b>5.5</b> Residual diagnostics</a></li>
+<li class="chapter" data-level="5.6" data-path="ms-summary.html"><a href="ms-summary.html"><i class="fa fa-check"></i><b>5.6</b> Summary</a></li>
+<li class="chapter" data-level="5.7" data-path="ms-looking-ahead.html"><a href="ms-looking-ahead.html"><i class="fa fa-check"></i><b>5.7</b> Looking ahead</a></li>
+</ul></li>
+<li class="chapter" data-level="6" data-path="unit-roots.html"><a href="unit-roots.html"><i class="fa fa-check"></i><b>6</b> Unit Root Tests</a>
+<ul>
+<li class="chapter" data-level="6.1" data-path="ur-why.html"><a href="ur-why.html"><i class="fa fa-check"></i><b>6.1</b> Why the usual t test fails</a></li>
+<li class="chapter" data-level="6.2" data-path="ur-df.html"><a href="ur-df.html"><i class="fa fa-check"></i><b>6.2</b> The Dickey–Fuller regression</a>
+<ul>
+<li class="chapter" data-level="6.2.1" data-path="ur-df.html"><a href="ur-df.html#ur-three"><i class="fa fa-check"></i><b>6.2.1</b> Three specifications</a></li>
+</ul></li>
+<li class="chapter" data-level="6.3" data-path="ur-lags.html"><a href="ur-lags.html"><i class="fa fa-check"></i><b>6.3</b> Choosing the lag length</a></li>
+<li class="chapter" data-level="6.4" data-path="ur-india.html"><a href="ur-india.html"><i class="fa fa-check"></i><b>6.4</b> India’s GDP</a>
+<ul>
+<li class="chapter" data-level="6.4.1" data-path="ur-india.html"><a href="ur-india.html#ur-dfgls"><i class="fa fa-check"></i><b>6.4.1</b> The DF-GLS refinement</a></li>
+</ul></li>
+<li class="chapter" data-level="6.5" data-path="ur-apple.html"><a href="ur-apple.html"><i class="fa fa-check"></i><b>6.5</b> A financial series</a></li>
+<li class="chapter" data-level="6.6" data-path="ur-traps.html"><a href="ur-traps.html"><i class="fa fa-check"></i><b>6.6</b> Two traps</a>
+<ul>
+<li class="chapter" data-level="6.6.1" data-path="ur-traps.html"><a href="ur-traps.html#ur-drift"><i class="fa fa-check"></i><b>6.6.1</b> Stata’s <code>drift</code> option is a different test</a></li>
+<li class="chapter" data-level="6.6.2" data-path="ur-traps.html"><a href="ur-traps.html#ur-power"><i class="fa fa-check"></i><b>6.6.2</b> The test has very little power</a></li>
+</ul></li>
+<li class="chapter" data-level="6.7" data-path="ur-mapping.html"><a href="ur-mapping.html"><i class="fa fa-check"></i><b>6.7</b> The Stata-to-R mapping</a></li>
+<li class="chapter" data-level="6.8" data-path="ur-summary.html"><a href="ur-summary.html"><i class="fa fa-check"></i><b>6.8</b> Summary</a></li>
+<li class="chapter" data-level="6.9" data-path="ur-looking-ahead.html"><a href="ur-looking-ahead.html"><i class="fa fa-check"></i><b>6.9</b> Looking ahead</a></li>
+</ul></li>
+<li class="chapter" data-level="7" data-path="structural-breaks.html"><a href="structural-breaks.html"><i class="fa fa-check"></i><b>7</b> Structural Breaks</a>
+<ul>
+<li class="chapter" data-level="7.1" data-path="sb-why.html"><a href="sb-why.html"><i class="fa fa-check"></i><b>7.1</b> Why breaks matter</a>
+<ul>
+<li class="chapter" data-level="7.1.1" data-path="sb-why.html"><a href="sb-why.html#sb-perron"><i class="fa fa-check"></i><b>7.1.1</b> How badly?</a></li>
+</ul></li>
+<li class="chapter" data-level="7.2" data-path="sb-chow.html"><a href="sb-chow.html"><i class="fa fa-check"></i><b>7.2</b> The Chow test: a known break date</a>
+<ul>
+<li class="chapter" data-level="7.2.1" data-path="sb-chow.html"><a href="sb-chow.html#sb-savings"><i class="fa fa-check"></i><b>7.2.1</b> Savings and income</a></li>
+</ul></li>
+<li class="chapter" data-level="7.3" data-path="sb-unknown.html"><a href="sb-unknown.html"><i class="fa fa-check"></i><b>7.3</b> Unknown break dates</a>
+<ul>
+<li class="chapter" data-level="7.3.1" data-path="sb-unknown.html"><a href="sb-unknown.html#sb-india"><i class="fa fa-check"></i><b>7.3.1</b> India’s growth path</a></li>
+<li class="chapter" data-level="7.3.2" data-path="sb-unknown.html"><a href="sb-unknown.html#sb-india-ci"><i class="fa fa-check"></i><b>7.3.2</b> How precise are those dates?</a></li>
+<li class="chapter" data-level="7.3.3" data-path="sb-unknown.html"><a href="sb-unknown.html#sb-india-segments"><i class="fa fa-check"></i><b>7.3.3</b> What changed</a></li>
+</ul></li>
+<li class="chapter" data-level="7.4" data-path="sb-comparison.html"><a href="sb-comparison.html"><i class="fa fa-check"></i><b>7.4</b> Chow and Bai–Perron compared</a></li>
+<li class="chapter" data-level="7.5" data-path="sb-unit-roots.html"><a href="sb-unit-roots.html"><i class="fa fa-check"></i><b>7.5</b> Breaks and unit roots, revisited</a></li>
+<li class="chapter" data-level="7.6" data-path="sb-summary.html"><a href="sb-summary.html"><i class="fa fa-check"></i><b>7.6</b> Summary</a></li>
+<li class="chapter" data-level="7.7" data-path="sb-looking-ahead.html"><a href="sb-looking-ahead.html"><i class="fa fa-check"></i><b>7.7</b> Looking ahead</a></li>
+</ul></li>
+<li class="chapter" data-level="8" data-path="var.html"><a href="var.html"><i class="fa fa-check"></i><b>8</b> Vector Autoregression</a>
+<ul>
+<li class="chapter" data-level="8.1" data-path="var-structure.html"><a href="var-structure.html"><i class="fa fa-check"></i><b>8.1</b> The structure</a>
+<ul>
+<li class="chapter" data-level="8.1.1" data-path="var-structure.html"><a href="var-structure.html#var-ols"><i class="fa fa-check"></i><b>8.1.1</b> Why OLS, equation by equation</a></li>
+</ul></li>
+<li class="chapter" data-level="8.2" data-path="var-fitting.html"><a href="var-fitting.html"><i class="fa fa-check"></i><b>8.2</b> Fitting a VAR</a>
+<ul>
+<li class="chapter" data-level="8.2.1" data-path="var-fitting.html"><a href="var-fitting.html#var-step1"><i class="fa fa-check"></i><b>8.2.1</b> Step 1: check for unit roots</a></li>
+<li class="chapter" data-level="8.2.2" data-path="var-fitting.html"><a href="var-fitting.html#var-step2"><i class="fa fa-check"></i><b>8.2.2</b> Step 2: choose the lag length</a></li>
+<li class="chapter" data-level="8.2.3" data-path="var-fitting.html"><a href="var-fitting.html#var-step3"><i class="fa fa-check"></i><b>8.2.3</b> Step 3: estimate</a></li>
+<li class="chapter" data-level="8.2.4" data-path="var-fitting.html"><a href="var-fitting.html#var-step4"><i class="fa fa-check"></i><b>8.2.4</b> Step 4: check stability</a></li>
+</ul></li>
+<li class="chapter" data-level="8.3" data-path="var-granger.html"><a href="var-granger.html"><i class="fa fa-check"></i><b>8.3</b> Granger causality</a></li>
+<li class="chapter" data-level="8.4" data-path="var-irf.html"><a href="var-irf.html"><i class="fa fa-check"></i><b>8.4</b> Impulse response functions</a>
+<ul>
+<li class="chapter" data-level="8.4.1" data-path="var-irf.html"><a href="var-irf.html#var-ordering"><i class="fa fa-check"></i><b>8.4.1</b> Ordering matters, and it is a choice</a></li>
+</ul></li>
+<li class="chapter" data-level="8.5" data-path="var-fevd.html"><a href="var-fevd.html"><i class="fa fa-check"></i><b>8.5</b> Forecast error variance decomposition</a></li>
+<li class="chapter" data-level="8.6" data-path="var-india.html"><a href="var-india.html"><i class="fa fa-check"></i><b>8.6</b> A second example: inflation and the repo rate</a></li>
+<li class="chapter" data-level="8.7" data-path="var-mapping.html"><a href="var-mapping.html"><i class="fa fa-check"></i><b>8.7</b> The Stata-to-R mapping</a></li>
+<li class="chapter" data-level="8.8" data-path="var-summary.html"><a href="var-summary.html"><i class="fa fa-check"></i><b>8.8</b> Summary</a></li>
+<li class="chapter" data-level="8.9" data-path="var-looking-ahead.html"><a href="var-looking-ahead.html"><i class="fa fa-check"></i><b>8.9</b> Looking ahead</a></li>
+</ul></li>
+<li class="chapter" data-level="9" data-path="cointegration.html"><a href="cointegration.html"><i class="fa fa-check"></i><b>9</b> Cointegration and Error Correction</a>
+<ul>
+<li class="chapter" data-level="9.1" data-path="ec-intuition.html"><a href="ec-intuition.html"><i class="fa fa-check"></i><b>9.1</b> Two series that cannot drift apart</a></li>
+<li class="chapter" data-level="9.2" data-path="ec-ecm.html"><a href="ec-ecm.html"><i class="fa fa-check"></i><b>9.2</b> The error correction mechanism</a></li>
+<li class="chapter" data-level="9.3" data-path="ec-engle-granger.html"><a href="ec-engle-granger.html"><i class="fa fa-check"></i><b>9.3</b> The Engle–Granger approach</a></li>
+<li class="chapter" data-level="9.4" data-path="ec-johansen.html"><a href="ec-johansen.html"><i class="fa fa-check"></i><b>9.4</b> The Johansen approach</a></li>
+<li class="chapter" data-level="9.5" data-path="ec-gdp-cons.html"><a href="ec-gdp-cons.html"><i class="fa fa-check"></i><b>9.5</b> GDP and consumption</a>
+<ul>
+<li class="chapter" data-level="9.5.1" data-path="ec-gdp-cons.html"><a href="ec-gdp-cons.html#ec-gdp-i1"><i class="fa fa-check"></i><b>9.5.1</b> Are they I(1)?</a></li>
+<li class="chapter" data-level="9.5.2" data-path="ec-gdp-cons.html"><a href="ec-gdp-cons.html#ec-gdp-eg"><i class="fa fa-check"></i><b>9.5.2</b> Engle–Granger</a></li>
+<li class="chapter" data-level="9.5.3" data-path="ec-gdp-cons.html"><a href="ec-gdp-cons.html#ec-gdp-johansen"><i class="fa fa-check"></i><b>9.5.3</b> Johansen</a></li>
+<li class="chapter" data-level="9.5.4" data-path="ec-gdp-cons.html"><a href="ec-gdp-cons.html#ec-gdp-ecm"><i class="fa fa-check"></i><b>9.5.4</b> The error correction model</a></li>
+</ul></li>
+<li class="chapter" data-level="9.6" data-path="ec-qtm.html"><a href="ec-qtm.html"><i class="fa fa-check"></i><b>9.6</b> The quantity theory of money</a>
+<ul>
+<li class="chapter" data-level="9.6.1" data-path="ec-qtm.html"><a href="ec-qtm.html#ec-qtm-restriction"><i class="fa fa-check"></i><b>9.6.1</b> Testing the restriction</a></li>
+</ul></li>
+<li class="chapter" data-level="9.7" data-path="ec-mapping.html"><a href="ec-mapping.html"><i class="fa fa-check"></i><b>9.7</b> The Stata-to-R mapping</a></li>
+<li class="chapter" data-level="9.8" data-path="ec-summary.html"><a href="ec-summary.html"><i class="fa fa-check"></i><b>9.8</b> Summary</a></li>
+<li class="chapter" data-level="9.9" data-path="ec-looking-ahead.html"><a href="ec-looking-ahead.html"><i class="fa fa-check"></i><b>9.9</b> Looking ahead</a></li>
+</ul></li>
+<li class="divider"></li>
+<li class="toc-after">Kedar Kulkarni &middot; Azim Premji University<br>
+<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></li>
+
+</ul>
+
+      </nav>
+    </div>
+
+    <div class="book-body">
+      <div class="body-inner">
+        <div class="book-header" role="navigation">
+          <h1>
+            <i class="fa fa-circle-o-notch fa-spin"></i><a href="./">Advanced Econometrics</a>
+          </h1>
+        </div>
+
+        <div class="page-wrapper" tabindex="-1" role="main">
+          <div class="page-inner">
+
+            <section class="normal" id="section-">
+<div id="var-mapping" class="section level2 hasAnchor" number="8.7">
+<h2><span class="header-section-number">8.7</span> The Stata-to-R mapping<a href="var-mapping.html#var-mapping" class="anchor-section" aria-label="Anchor link to header"></a></h2>
+<table>
+<colgroup>
+<col width="50%" />
+<col width="50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">Stata</th>
+<th align="left">R (<code>vars</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left"><code>varsoc y1 y2</code></td>
+<td align="left"><code>VARselect(Y, lag.max = 4, type = "const")</code></td>
+</tr>
+<tr class="even">
+<td align="left"><code>var y1 y2, lags(1/3)</code></td>
+<td align="left"><code>VAR(Y, p = 3, type = "const")</code></td>
+</tr>
+<tr class="odd">
+<td align="left"><code>varstable</code></td>
+<td align="left"><code>roots(v)</code> — modulus <strong>&lt; 1</strong></td>
+</tr>
+<tr class="even">
+<td align="left"><code>vargranger</code></td>
+<td align="left"><code>causality(v, cause = "y1")$Granger</code></td>
+</tr>
+<tr class="odd">
+<td align="left"><code>irf create m, step(12)</code></td>
+<td align="left"><code>irf(v, n.ahead = 12, boot = TRUE)</code></td>
+</tr>
+<tr class="even">
+<td align="left"><code>irf graph oirf, impulse(y1) response(y2)</code></td>
+<td align="left"><code>irf(v, impulse = "y1", response = "y2")</code> then plot</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>irf table fevd, ...</code></td>
+<td align="left"><code>fevd(v, n.ahead = 12)</code></td>
+</tr>
+<tr class="even">
+<td align="left"><code>varbasic y1 y2</code></td>
+<td align="left"><code>VAR()</code> + <code>irf()</code> + <code>fevd()</code></td>
+</tr>
+</tbody>
+</table>
+<p>Two differences worth knowing. <code>vars::irf()</code> gives <strong>orthogonalised</strong> responses
+by default (<code>ortho = TRUE</code>), matching Stata’s <code>oirf</code> rather than its <code>irf</code>; and
+its confidence bands are bootstrapped, so set a seed or they move between runs.</p>
+</div>
+<script>
+// Solutions are written as plain fenced divs in the source, so the PDF edition
+// can typeset them as boxes. On the web they should stay hidden until asked
+// for, so wrap each one in a <details> here.
+document.addEventListener("DOMContentLoaded", function () {
+  document.querySelectorAll("div.answer").forEach(function (div) {
+    var d = document.createElement("details");
+    d.className = "answer";
+    var s = document.createElement("summary");
+    s.textContent = "Show the solution";
+    d.appendChild(s);
+    while (div.firstChild) d.appendChild(div.firstChild);
+    div.parentNode.replaceChild(d, div);
+  });
+});
+</script>
+            </section>
+
+          </div>
+        </div>
+      </div>
+<a href="var-india.html" class="navigation navigation-prev " aria-label="Previous page"><i class="fa fa-angle-left"></i></a>
+<a href="var-summary.html" class="navigation navigation-next " aria-label="Next page"><i class="fa fa-angle-right"></i></a>
+    </div>
+  </div>
+<script src="libs/gitbook-2.6.7/js/app.min.js"></script>
+<script src="libs/gitbook-2.6.7/js/clipboard.min.js"></script>
+<script src="libs/gitbook-2.6.7/js/plugin-search.js"></script>
+<script src="libs/gitbook-2.6.7/js/plugin-sharing.js"></script>
+<script src="libs/gitbook-2.6.7/js/plugin-fontsettings.js"></script>
+<script src="libs/gitbook-2.6.7/js/plugin-bookdown.js"></script>
+<script src="libs/gitbook-2.6.7/js/jquery.highlight.js"></script>
+<script src="libs/gitbook-2.6.7/js/plugin-clipboard.js"></script>
+<script>
+gitbook.require(["gitbook"], function(gitbook) {
+gitbook.start({
+  "sharing": {
+    "github": true,
+    "facebook": false,
+    "twitter": false,
+    "linkedin": false,
+    "weibo": false,
+    "instapaper": false,
+    "vk": false,
+    "whatsapp": false,
+    "all": false
+  },
+  "fontsettings": {
+    "theme": "white",
+    "family": "sans",
+    "size": 2
+  },
+  "edit": {
+    "link": "https://github.com/kedarkulkarni1991/stats-econometrics-r/edit/main/vol3/08-var.Rmd",
+    "text": "Edit"
+  },
+  "history": {
+    "link": null,
+    "text": null
+  },
+  "view": {
+    "link": null,
+    "text": null
+  },
+  "download": ["stats-vol3.pdf"],
+  "search": {
+    "engine": "fuse",
+    "options": null
+  },
+  "toc": {
+    "collapse": "subsection",
+    "scroll_highlight": true
+  },
+  "toolbar": {
+    "position": "fixed"
+  },
+  "info": false
+});
+});
+</script>
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    var src = "true";
+    if (src === "" || src === "true") src = "https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.9/latest.js?config=TeX-MML-AM_CHTML";
+    if (location.protocol !== "file:")
+      if (/^https?:/.test(src))
+        src = src.replace(/^https?:/, '');
+    script.src = src;
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+</body>
+
+</html>

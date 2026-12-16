@@ -10,6 +10,13 @@ rmd_files:
   - "index.Rmd"
   - "01-panel-data.Rmd"
   - "02-time-series-data.Rmd"
+  - "03-stationarity.Rmd"
+  - "04-ar-ma-models.Rmd"
+  - "05-model-selection.Rmd"
+  - "06-unit-roots.Rmd"
+  - "07-structural-breaks.Rmd"
+  - "08-var.Rmd"
+  - "09-cointegration.Rmd"
 
 language:
   ui:

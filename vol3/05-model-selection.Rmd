@@ -1,0 +1,388 @@
+# Choosing an ARMA Model {#arma-selection}
+
+```{r setup-v3-05, include = FALSE}
+source("../_common.R")
+```
+
+Chapter \@ref(ar-ma) can estimate any ARMA model you name. This chapter is about
+naming the right one.
+
+There are two established approaches. The older one reads the shape of the
+sample autocorrelations; the newer one fits many models and compares them on a
+numerical criterion. Both are standard, both are taught, and on real data they
+quite often disagree. Learning what to do when they disagree is the real
+content of this chapter.
+
+## Autocovariance and autocorrelation {#ms-acf}
+
+The **autocovariance** at lag $h$ is
+
+$$
+\gamma_h = \mathrm{Cov}(X_t, X_{t-h}),
+$$
+
+and dividing by the variance gives the **autocorrelation function** (ACF),
+
+$$
+\rho_h = \frac{\gamma_h}{\gamma_0}, \qquad \rho_0 = 1.
+$$
+
+Stationarity is what makes these well defined — it is condition 3 of
+Section \@ref(st-meaning) that lets $\gamma_h$ depend on $h$ alone.
+
+The ACF has a weakness as an identification tool. If $X_t$ is correlated with
+$X_{t-1}$, and $X_{t-1}$ with $X_{t-2}$, then $X_t$ and $X_{t-2}$ will be
+correlated *even if the process has no direct two-period link at all*. The
+lag-2 autocorrelation partly measures a relationship that is only being
+transmitted through lag 1.
+
+The **partial autocorrelation function** (PACF) removes this. The partial
+autocorrelation at lag $h$ is the correlation between $X_t$ and $X_{t-h}$ after
+controlling for all the intervening lags — exactly the idea of a partial
+regression coefficient from Volume II, applied along the time axis. It equals
+the coefficient on $X_{t-h}$ in a regression of $X_t$ on
+$X_{t-1}, \ldots, X_{t-h}$.
+
+::: {.keyidea}
+The ACF and PACF have mirror-image signatures, and that is what identifies a
+model:
+
+| Process | ACF | PACF |
+|:--|:--|:--|
+| AR($p$) | decays geometrically | **cuts off after lag $p$** |
+| MA($q$) | **cuts off after lag $q$** | decays geometrically |
+| ARMA($p,q$) | decays after lag $q$ | decays after lag $p$ |
+| White noise | zero at every lag | zero at every lag |
+
+An AR cuts off in the PACF because, having conditioned on $p$ lags, there is
+nothing left for lag $p+1$ to explain. An MA cuts off in the ACF because the
+process genuinely contains only $q$ shocks.
+:::
+
+### Theory against practice {#ms-theory-practice}
+
+The table describes *theoretical* ACFs, computed from known parameters. What we
+compute from data is a *sample* ACF, which carries sampling error. Under the
+null that the true autocorrelation is zero, the sample value has approximate
+standard error $1/\sqrt{n}$, so the familiar bands are at $\pm 1.96/\sqrt{n}$.
+
+Two warnings follow from this and both matter in practice.
+
+::: {.watchout}
+**First**: with 20 lags plotted and a 5% band, you should *expect* one
+significant spike by chance. A lone bar poking past the line at lag 13 is not
+evidence of anything.
+
+**Second**: the bands assume all *earlier* autocorrelations are zero. For a
+genuinely persistent series they are too narrow, and the ACF will look
+significant far longer than it should.
+:::
+
+## Reading the ACF and PACF {#ms-reading}
+
+Take India's quarterly GDP and build a year-on-year growth rate. Quarter-on-
+quarter growth is strongly seasonal; the four-quarter change removes that at
+the cost of some induced structure we will return to.
+
+```{r ms-india-data, fig.height = 3, fig.cap = "India: year-on-year growth in quarterly real GDP."}
+library(ggplot2)
+
+lag_k <- function(x, k = 1) c(rep(NA, k), head(x, length(x) - k))
+
+q <- read.csv("../data/india-gdp-quarterly.csv")
+q$g_yoy <- 100 * (q$gdp - lag_k(q$gdp, 4)) / lag_k(q$gdp, 4)
+qg <- q[!is.na(q$g_yoy), ]
+qg$date <- as.Date(qg$date)
+
+ggplot(qg, aes(date, g_yoy)) +
+  geom_hline(yintercept = 0, colour = "grey70") +
+  geom_line(colour = book_palette$accent, linewidth = 0.7) +
+  labs(title = "India: year-on-year quarterly GDP growth",
+       x = NULL, y = "Per cent") +
+  theme_book()
+```
+
+```{r ms-india-acf, fig.height = 3.2, fig.cap = "Sample ACF and PACF of India's year-on-year GDP growth."}
+op <- par(mfrow = c(1, 2), mar = c(4, 4, 3, 1))
+acf(qg$g_yoy,  lag.max = 16, main = "ACF")
+pacf(qg$g_yoy, lag.max = 16, main = "PACF")
+par(op)
+```
+
+This is about as clear as real data gets.
+
+```{r ms-india-acf-numbers}
+round(data.frame(
+  lag  = 1:6,
+  acf  = acf(qg$g_yoy,  lag.max = 6, plot = FALSE)$acf[2:7],
+  pacf = pacf(qg$g_yoy, lag.max = 6, plot = FALSE)$acf[1:6]
+), 3)
+```
+
+The ACF declines smoothly — 0.486, 0.261, 0.104 — and the PACF has one large
+value at lag 1 and nothing after it. That is the AR(1) signature from the table.
+
+We can check how well it matches. If the process really is an AR(1) with
+$\phi = 0.486$, then $\rho_h = \phi^h$:
+
+```{r ms-india-geometric}
+round(data.frame(
+  lag       = 1:3,
+  observed  = acf(qg$g_yoy, lag.max = 3, plot = FALSE)$acf[2:4],
+  phi_to_h  = 0.486^(1:3)
+), 3)
+```
+
+0.261 against a predicted 0.236, and 0.104 against 0.115. The agreement is
+close enough that an AR(1) is clearly the model the correlation structure is
+pointing at.
+
+## Information criteria {#ms-ic}
+
+The second approach fits a range of models and scores each one. Every criterion
+trades fit against complexity:
+
+$$
+\mathrm{AIC} = -2\ln \hat L + 2k, \qquad
+\mathrm{BIC} = -2\ln \hat L + k \ln n,
+$$
+
+where $\hat L$ is the maximised likelihood, $k$ the number of parameters and $n$
+the sample size. Lower is better. Both penalise extra parameters; BIC penalises
+them more, since $\ln n > 2$ for any $n > 7$.
+
+::: {.keyidea}
+**BIC chooses smaller models than AIC**, and the gap widens with the sample
+size. The two answer different questions: BIC is consistent, so with enough
+data it finds the true model if the true model is among the candidates; AIC
+targets forecast accuracy and will knowingly keep a slightly-too-large model if
+that forecasts better. Neither is wrong. For *interpretation*, prefer BIC; for
+*forecasting*, prefer AIC.
+:::
+
+Fit the grid for India's growth series.
+
+```{r ms-india-grid, warning = FALSE}
+fit_grid <- function(x, max_p = 2, max_q = 2) {
+  out <- expand.grid(p = 0:max_p, q = 0:max_q)
+  res <- lapply(seq_len(nrow(out)), function(i) {
+    m <- try(arima(x, order = c(out$p[i], 0, out$q[i])), silent = TRUE)
+    if (inherits(m, "try-error")) return(NULL)
+    data.frame(p = out$p[i], q = out$q[i],
+               logLik = as.numeric(logLik(m)),
+               AIC = AIC(m), BIC = BIC(m))
+  })
+  res <- do.call(rbind, res)
+  res[order(res$AIC), ]
+}
+
+india_grid <- fit_grid(qg$g_yoy)
+round(india_grid, 2)
+```
+
+Now we have a problem. The ACF and PACF said AR(1) unambiguously. Both AIC
+*and* BIC prefer ARMA(2,2) — four parameters where the correlation structure
+suggested one.
+
+::: {.question}
+Which should we believe? Before reading on: what in the data might make a
+flexible four-parameter model fit much better than a one-parameter model,
+without the extra parameters describing anything that will happen again?
+:::
+
+### Looking at the data before trusting the criterion {#ms-outliers}
+
+```{r ms-india-outliers}
+qg[order(abs(qg$g_yoy - mean(qg$g_yoy)), decreasing = TRUE)[1:4],
+   c("quarter", "g_yoy")]
+```
+
+There it is. Growth of $-21.9\%$ in 2020 Q2 and $+22.2\%$ in 2021 Q2: the
+pandemic, and the arithmetic rebound from it a year later. Everything else in
+the sample sits within a few points of 5%.
+
+A likelihood is dominated by its worst-fitting observations, because the squared
+error is huge there. The extra MA terms in ARMA(2,2) are not describing the
+dynamics of Indian growth; they are absorbing two quarters of 2020 and 2021.
+
+```{r ms-india-excl-covid, warning = FALSE}
+qg_pre <- qg[!grepl("^(2020|2021)", qg$quarter), ]
+round(head(fit_grid(qg_pre$g_yoy), 4), 2)
+```
+
+With those quarters removed, both criteria pick AR(1) and the ambiguity
+disappears. The ACF and PACF were right.
+
+::: {.watchout}
+**Information criteria cannot see a plot.** They will happily spend parameters
+on a once-in-a-century event, and the model they select will forecast badly,
+because it has been fitted to something that is not going to recur.
+
+This is not an argument against AIC and BIC. It is an argument for looking at
+the series, the residuals and the outliers *before* reading the table — and for
+treating a criterion that contradicts a clean ACF/PACF signature as a question
+to investigate rather than a verdict to accept.
+:::
+
+::: {.deeper}
+The right treatment of the pandemic quarters is a genuine question, not an
+oversight. Deleting them, as above, is defensible for establishing the normal
+dynamics but means the model cannot be used across 2020. The alternatives are
+dummy variables for the affected quarters — which `arima()` supports through
+`xreg` — or a model with fat-tailed errors. What is *not* defensible is letting
+an information criterion absorb a structural event into the ARMA order without
+comment.
+:::
+
+## A second example: daily returns {#ms-apple}
+
+Equity returns are the classic test case, because theory makes a prediction. If
+prices are a random walk, returns are white noise and no ARMA model should beat
+an ARMA(0,0).
+
+```{r ms-apple-data, fig.height = 4.6, fig.cap = "Apple's closing price and its daily log returns. The price wanders; the returns do not."}
+apple <- read.csv("../data/apple-stock.csv")
+apple$date <- as.Date(apple$date)
+apple$ret  <- c(NA, 100 * diff(log(apple$close)))
+ar_df <- apple[!is.na(apple$ret), ]
+
+p1 <- ggplot(ar_df, aes(date, close)) +
+  geom_line(colour = book_palette$accent, linewidth = 0.4) +
+  labs(title = "Closing price", x = NULL, y = "USD") + theme_book()
+
+p2 <- ggplot(ar_df, aes(date, ret)) +
+  geom_hline(yintercept = 0, colour = "grey70") +
+  geom_line(colour = book_palette$reject, linewidth = 0.3) +
+  labs(title = "Daily log return", x = NULL, y = "Per cent") + theme_book()
+
+gridExtra::grid.arrange(p1, p2, ncol = 1)
+```
+
+The returns plot shows the volatility clustering that is characteristic of
+financial data — quiet stretches and turbulent ones. That is dependence in the
+*variance*, not the mean, and ARMA models do not capture it.
+
+```{r ms-apple-acf, fig.height = 3.2, fig.cap = "ACF and PACF of Apple's daily returns."}
+op <- par(mfrow = c(1, 2), mar = c(4, 4, 3, 1))
+acf(ar_df$ret,  lag.max = 20, main = "ACF of returns")
+pacf(ar_df$ret, lag.max = 20, main = "PACF of returns")
+par(op)
+```
+
+```{r ms-apple-numbers}
+round(acf(ar_df$ret, lag.max = 5, plot = FALSE)$acf[2:6], 4)
+```
+
+The lag-1 autocorrelation is $-0.098$: small, but with $n = 1426$ the
+significance band is only $\pm 1.96/\sqrt{1426} = \pm 0.052$, so it clears it.
+
+```{r ms-apple-ljungbox}
+Box.test(ar_df$ret, lag = 10, type = "Ljung-Box")
+```
+
+The Ljung–Box test rejects white noise decisively. A little negative
+first-order autocorrelation — mild day-to-day mean reversion — is present.
+
+```{r ms-apple-grid, warning = FALSE}
+round(head(fit_grid(ar_df$ret), 5), 2)
+```
+
+::: {.watchout}
+AIC ranks AR(1) at 5752.84 and MA(1) at 5753.14. That difference, 0.3 on a
+scale of 5750, is **not a basis for choosing** between them. With one parameter
+each and nearly identical likelihoods, the two models are empirically
+indistinguishable here, and reporting "AIC selected an AR(1)" would convey far
+more confidence than the numbers support.
+
+A useful rule of thumb: differences under about 2 are weak evidence, and
+differences under 1 are no evidence at all. When models tie, choose on grounds
+the criterion cannot see — interpretability, theory, or how they forecast out
+of sample.
+:::
+
+::: {.deeper}
+The negative autocorrelation is real but tiny, and before concluding that
+Apple's price is predictable, note that $\rho_1 = -0.098$ implies an
+$R^2$ of about 0.01. Round-trip transaction costs comfortably exceed any
+profit from exploiting it — which is exactly why it can persist without being
+arbitraged away. Statistical significance and economic significance are
+different questions, and with $n = 1426$ the first is easy to achieve.
+:::
+
+## Residual diagnostics {#ms-diagnostics}
+
+Selecting a model is not the last step. The point of an ARMA model is to
+extract all the linear dependence from a series, so the residuals should be
+white noise. If they are not, the model is incomplete whatever its AIC.
+
+```{r ms-residual-check, fig.height = 3.2, fig.cap = "ACF of residuals from the AR(1) fitted to India's growth, excluding the pandemic quarters."}
+fit <- arima(qg_pre$g_yoy, order = c(1, 0, 0))
+res <- residuals(fit)
+
+op <- par(mfrow = c(1, 2), mar = c(4, 4, 3, 1))
+acf(res, lag.max = 16, main = "Residual ACF")
+qqnorm(res, main = "Normal Q-Q"); qqline(res, col = book_palette$reject)
+par(op)
+```
+
+```{r ms-residual-ljungbox}
+Box.test(res, lag = 12, type = "Ljung-Box", fitdf = 1)
+```
+
+The residual autocorrelations sit inside the bands and the Ljung–Box test does
+not reject. The AR(1) has done its job.
+
+::: {.inr}
+Note `fitdf = 1`. The Ljung–Box statistic is being applied to *residuals*, not
+raw data, and one parameter has already been estimated from them, so the
+degrees of freedom must be reduced accordingly. Stata's `wntestq` does not
+adjust for this, so the two will not agree unless you account for it.
+
+Omitting `fitdf` makes the test too conservative — it will fail to detect
+remaining autocorrelation.
+:::
+
+The Stata-to-R mapping for this chapter:
+
+| Stata | R |
+|:--|:--|
+| `ac x, lags(20)` | `acf(x, lag.max = 20)` |
+| `pac x, lags(20)` | `pacf(x, lag.max = 20)` |
+| `corrgram x, lags(12)` | `acf()`, `pacf()` and `Box.test()` |
+| `arima x, arima(p,0,q)` | `arima(x, order = c(p, 0, q))` |
+| `estat ic` | `AIC(m)`, `BIC(m)` |
+| `est table ..., stats(aic bic)` | build a data frame, as `fit_grid()` above |
+| `wntestq e, lags(12)` | `Box.test(e, lag = 12, type = "Ljung-Box", fitdf = k)` |
+| `estat aroots` | `polyroot()`, modulus **> 1** (see Chapter \@ref(stationarity)) |
+
+## Summary {#ms-summary}
+
+- The **ACF** measures correlation at lag $h$; the **PACF** measures it after
+  controlling for the intervening lags.
+- **AR($p$) cuts off in the PACF; MA($q$) cuts off in the ACF.** That asymmetry
+  identifies the family. Significance bands are $\pm 1.96/\sqrt{n}$ and are too
+  narrow for persistent series.
+- **AIC** penalises parameters by $2k$, **BIC** by $k\ln n$, so BIC selects
+  smaller models. Use BIC for interpretation, AIC for forecasting.
+- Information criteria are **dominated by outliers**. On India's growth both
+  criteria chose ARMA(2,2); the extra parameters were fitting two pandemic
+  quarters, and excluding them both criteria chose the AR(1) that the ACF and
+  PACF had indicated.
+- Differences in AIC below about 2 are **weak evidence** and below 1 are none.
+  Apple's returns rank AR(1) and MA(1) within 0.3 of each other: a tie.
+- Always check that residuals are white noise, using `Box.test()` with
+  `fitdf` set to the number of estimated parameters.
+
+## Looking ahead {#ms-looking-ahead}
+
+Everything so far has assumed stationarity. The India growth rate and the Apple
+returns were differenced before any of this began, on the grounds that the
+original series obviously trended.
+
+"Obviously" is doing a lot of work there. Chapter \@ref(stationarity) showed
+that a random walk with drift and a trend-stationary series look alike and need
+opposite treatments, and that getting it wrong either leaves a unit root in
+place or manufactures a non-invertible MA component.
+
+The next chapter provides the formal test: the augmented Dickey–Fuller test,
+its variants, and the reasons it is less decisive than its ubiquity suggests.

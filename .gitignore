@@ -17,6 +17,11 @@
 # working copies and are regenerated on every build.
 vol[1-4]/_bookdown_files/
 vol[1-4]/*_files/
+# knitr's defaults when a single chapter is knitted on its own to check it,
+# rather than rendered as part of the book. The figures the site serves are in
+# docs/volN/; these are throwaway copies and must not be committed.
+vol[1-4]/figure/
+vol[1-4]/cache/
 *.knit.md
 *.utf8.md
 *.rds
