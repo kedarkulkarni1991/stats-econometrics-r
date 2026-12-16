@@ -1,0 +1,667 @@
+# Stationarity {#stationarity}
+
+```{r setup-v3-03, include = FALSE}
+source("../_common.R")
+```
+
+Chapter \@ref(time-series-data) ended on a warning: regressing one trending
+series on another can manufacture a relationship out of nothing. This chapter
+explains why that happens, and introduces the property that separates series we
+can model straightforwardly from series we cannot.
+
+That property is **stationarity**. It is the single most consequential idea in
+this volume. Almost every technique in the chapters that follow either assumes
+it, tests for it, or repairs its absence.
+
+## What stationarity means {#st-meaning}
+
+::: {.keyidea}
+A series is **stationary** if its statistical properties do not depend on *when*
+you look at it. The mean you would compute from the first half of the sample is
+the mean you would compute from the second half; so is the variance; and the
+relationship between a value and the one $h$ periods before it depends on $h$
+alone, not on the date.
+:::
+
+Two versions of this are used, and the difference matters.
+
+**Strict stationarity** requires the entire joint distribution to be invariant
+to shifts in time: the distribution of $(X_t, X_{t+1}, \ldots, X_{t+k})$ is the
+same as that of $(X_{t+h}, X_{t+h+1}, \ldots, X_{t+h+k})$ for every $h$. This is
+a strong condition and hard to verify.
+
+**Weak** or **covariance stationarity** asks only that the first two moments
+behave. A series $X_t$ is covariance stationary if
+
+1. $E[X_t] = \mu$ for all $t$ — a constant mean;
+2. $\mathrm{Var}(X_t) = \sigma^2 < \infty$ for all $t$ — a constant, finite
+   variance;
+3. $\mathrm{Cov}(X_t, X_{t+h}) = \gamma_h$ depends only on the gap $h$, not on
+   $t$.
+
+Condition 3 is the one that does the real work, and it is worth unpacking.
+It says that for $h = 4$,
+
+$$
+\mathrm{Cov}(X_1, X_5) = \mathrm{Cov}(X_5, X_9) = \mathrm{Cov}(X_{10}, X_{14}),
+$$
+
+and for $h = 1$, $\mathrm{Cov}(X_2, X_3) = \mathrm{Cov}(X_7, X_8)$. The
+covariance is a function of distance in time, and nothing else.
+
+When this volume says "stationary" without qualification, it means covariance
+stationary. That is the condition the estimators actually need.
+
+::: {.intuition}
+A useful mental test: if someone handed you a window of the series with the
+dates removed, could you tell *where in the sample* it came from? For a
+stationary series, no — every window looks statistically alike. For India's
+GDP, trivially yes: the early windows sit near 140 and the late ones near 3000.
+:::
+
+**Examples.** Stationary: deviations of temperature from its seasonal average,
+daily stock *returns*, white noise. Non-stationary: GDP (a trend), stock
+*prices* (a unit root), average temperature under climate change (a trend).
+
+Notice the pairing in that list. A stock price is non-stationary but its return
+is stationary; GDP is non-stationary but its growth rate is stationary. That
+pairing is the resolution to most of this chapter's problems, and
+Section \@ref(st-differencing) makes it precise.
+
+### Seeing it and failing to see it {#st-seeing}
+
+```{r st-three-kinds, fig.height = 5.6, fig.cap = "A stationary process, one with a unit root, and one with a variance that grows. Only the first has properties that stay put."}
+library(ggplot2)
+set.seed(321)
+n <- 200
+
+## Stationary: AR(1) with phi = 0.6.
+x_stat <- numeric(n); e <- rnorm(n); x_stat[1] <- e[1]
+for (t in 2:n) x_stat[t] <- 0.6 * x_stat[t - 1] + e[t]
+
+## Non-stationary in the mean: a random walk, phi = 1.
+x_rw <- numeric(n); x_rw[1] <- e[1]
+for (t in 2:n) x_rw[t] <- x_rw[t - 1] + e[t]
+
+## Non-stationary in the variance: sigma grows with t.
+x_het <- rnorm(n, mean = 0, sd = seq_len(n) / 50)
+
+kinds <- data.frame(
+  t = rep(seq_len(n), 3),
+  y = c(x_stat, x_rw, x_het),
+  kind = rep(c("Stationary: AR(1), phi = 0.6",
+               "Unit root: random walk, phi = 1",
+               "Changing variance"), each = n)
+)
+kinds$kind <- factor(kinds$kind, levels = unique(kinds$kind))
+
+ggplot(kinds, aes(t, y)) +
+  geom_hline(yintercept = 0, colour = "grey70") +
+  geom_line(colour = book_palette$accent, linewidth = 0.6) +
+  facet_wrap(~ kind, ncol = 1, scales = "free_y") +
+  labs(x = "Time", y = NULL) +
+  theme_book()
+```
+
+The first panel returns to zero again and again — it has a level to return
+*to*. The second has no such anchor; it wanders off and stays wherever the
+shocks have taken it. The third keeps its mean but its swings widen.
+
+::: {.watchout}
+The difference between the top two panels is a single coefficient: 0.6 against
+1.0. Nothing in the *appearance* of a short series reliably distinguishes
+$\phi = 0.95$ from $\phi = 1$, which is why Chapter \@ref(unit-roots) needs a
+formal test and why that test has notoriously low power.
+:::
+
+## Why it matters {#st-why}
+
+Four reasons, in increasing order of seriousness.
+
+1. **Stationary processes are understood.** We know how to estimate them, and
+   the sampling distributions of the estimators behave as Volume II led you to
+   expect.
+
+2. **Inference is otherwise invalid.** Test statistics computed from
+   non-stationary series do not follow the $t$ or $F$ distributions. The
+   critical values in the back of a textbook simply do not apply, and using them
+   gives the wrong answer with confidence.
+
+3. **Spurious regression.** Regress two unrelated integrated series on each
+   other and you will frequently get a significant $t$ statistic. Both series
+   wander, so they drift together over stretches, so the regression finds a
+   relationship. There is none.
+
+4. **This is not a curiosity.** Granger and Newbold (1974) showed how severe it
+   is, and much of modern time series econometrics exists because of it.
+
+### The Granger–Newbold experiment {#st-spurious}
+
+The third point deserves a demonstration rather than an assertion, because the
+magnitude is hard to believe until you see it. We generate two *completely
+independent* random walks — neither has any influence on the other, by
+construction — regress one on the other, and record whether the slope is
+significant at 5%.
+
+Under the classical assumptions this should happen 5% of the time. That is what
+"a 5% test" means.
+
+```{r st-spurious-mc, cache = TRUE}
+set.seed(8675309)
+
+spurious_once <- function(n = 100) {
+  y <- cumsum(rnorm(n))     # random walk 1
+  x <- cumsum(rnorm(n))     # random walk 2, independent of the first
+  s <- summary(lm(y ~ x))
+  c(t = coef(s)[2, "t value"], r2 = s$r.squared)
+}
+
+reps <- t(replicate(2000, spurious_once()))
+
+c(rejection_rate = mean(abs(reps[, "t"]) > 1.96),
+  median_abs_t   = median(abs(reps[, "t"])),
+  median_r2      = median(reps[, "r2"]))
+```
+
+```{r st-spurious-plot, fig.height = 3.2, fig.cap = "Distribution of the t statistic from 2,000 regressions of one random walk on another, unrelated one. Under the classical assumptions this should be a standard normal."}
+ggplot(data.frame(t = reps[, "t"]), aes(t)) +
+  geom_histogram(bins = 60, fill = book_palette$fill,
+                 colour = "white", linewidth = 0.2) +
+  geom_vline(xintercept = c(-1.96, 1.96), linetype = "dashed",
+             colour = book_palette$reject) +
+  labs(title = "Spurious regression: t statistics from unrelated random walks",
+       subtitle = "Dashed lines mark the usual 5% critical values",
+       x = "t statistic on x", y = "Count") +
+  theme_book()
+```
+
+The rejection rate is not 5%. It is 74%, and the distribution of $t$ is nothing
+like a standard normal — it spreads out far past $\pm 1.96$ rather than
+concentrating inside them. The median $|t|$ is 4.18, more than double the
+critical value.
+
+The median $R^2$, by contrast, is only 0.15. That is worth noticing: the
+damage here is done to the *standard errors*, not to the fit. A modest $R^2$
+is no reassurance at all, and over-stating this as "spurious regressions have
+high $R^2$" invites the wrong diagnostic.
+
+::: {.keyidea}
+Three quarters of the time, two series with no relationship whatsoever will
+look significantly related. The problem is not a small-sample inconvenience: it
+gets *worse* as $n$ grows, because the $t$ statistic diverges rather than
+converging. More data does not save you.
+:::
+
+::: {.watchout}
+This is why "but the $t$ statistic was 12" is not evidence of anything when both
+series are integrated. A referee who sees a regression of
+one level series on another will ask about stationarity first, and every other
+result in the paper waits on the answer.
+:::
+
+## The unit circle {#st-unit-circle}
+
+To state the stationarity condition for a general autoregression we need a
+small amount of machinery. The payoff is a single criterion that covers every
+AR model.
+
+**The complex plane.** A complex number has a real and an imaginary part,
+
+$$
+z = a + bi, \qquad a, b \in \mathbb{R}, \qquad i = \sqrt{-1},
+$$
+
+and can be drawn as a point with horizontal coordinate $a$ and vertical
+coordinate $b$. Its **modulus** is its distance from the origin,
+$|z| = \sqrt{a^2 + b^2}$.
+
+**The unit circle** is the set of complex numbers with $|z| = 1$: a circle of
+radius one centred at the origin.
+
+**Why complex numbers appear.** Write an AR process using the lag operator. For
+an AR(2),
+
+$$
+x_t = \phi_1 x_{t-1} + \phi_2 x_{t-2} + e_t
+\quad\Longleftrightarrow\quad
+(1 - \phi_1 L - \phi_2 L^2) x_t = e_t,
+$$
+
+and call $\phi(L) = 1 - \phi_1 L - \phi_2 L^2$ the **autoregressive
+characteristic polynomial**. Replacing the operator $L$ with a complex number
+$z$ and solving $\phi(z) = 0$ gives the **characteristic roots**. A quadratic
+has two; they may be real or a complex conjugate pair.
+
+The roots say how a shock propagates:
+
+- a root **outside** the unit circle, $|z^*| > 1$ — shocks die out — *stationary*;
+- a root **on** the unit circle, $|z^*| = 1$ — shocks persist forever — a
+  **unit root**, non-stationary;
+- a root **inside** the unit circle, $|z^*| < 1$ — shocks amplify —
+  *explosive*.
+
+```{r st-unit-circle-plot, fig.height = 3.9, fig.cap = "The unit circle in the complex plane. Stationarity requires every root of the characteristic polynomial to lie strictly outside it."}
+theta  <- seq(0, 2 * pi, length.out = 400)
+circle <- data.frame(a = cos(theta), b = sin(theta))
+
+pts <- data.frame(
+  a = c(1.8, 1.0, 0.45, 0.6),
+  b = c(0.0, 0.0, 0.00, 1.1),
+  lab = c("stationary\n|z| > 1", "unit root\n|z| = 1",
+          "explosive\n|z| < 1", "stationary\n(complex pair)")
+)
+
+ggplot(circle, aes(a, b)) +
+  geom_path(colour = book_palette$ink, linewidth = 0.7) +
+  geom_hline(yintercept = 0, colour = "grey80") +
+  geom_vline(xintercept = 0, colour = "grey80") +
+  geom_point(data = pts, size = 3, colour = book_palette$reject) +
+  geom_text(data = pts, aes(label = lab), vjust = -0.6, size = 3.1,
+            colour = book_palette$ink, lineheight = 0.9) +
+  coord_fixed(xlim = c(-1.4, 2.4), ylim = c(-1.4, 1.9)) +
+  labs(x = "Real part", y = "Imaginary part") +
+  theme_book()
+```
+
+### AR(1) {#st-ar1}
+
+Start with the zero-mean AR(1),
+
+$$
+x_t = \beta x_{t-1} + e_t, \qquad e_t \sim \mathrm{WN}(0, \sigma_e^2).
+$$
+
+Since $\beta x_{t-1} = \beta L x_t$, the model is $(1 - \beta L)x_t = e_t$, so
+$\phi(L) = 1 - \beta L$. Setting $\phi(z) = 0$,
+
+$$
+1 - \beta z = 0 \quad\Longrightarrow\quad z^* = \frac{1}{\beta}.
+$$
+
+The condition $|z^*| > 1$ becomes $|1/\beta| > 1$, that is
+
+$$
+\boxed{\,|\beta| < 1\,}
+$$
+
+So the AR(1) has one root, $z^* = 1/\beta$, and is covariance stationary if and
+only if $|\beta| < 1$. With $\beta = 1$ the root sits exactly on the circle and
+we have a random walk.
+
+### AR(2) {#st-ar2}
+
+For $x_t = \phi_1 x_{t-1} + \phi_2 x_{t-2} + e_t$ the characteristic equation
+is the quadratic $1 - \phi_1 z - \phi_2 z^2 = 0$, with roots $z_1, z_2$.
+Stationarity requires $|z_1| > 1$ **and** $|z_2| > 1$, which translates into
+four inequalities on the parameters:
+
+$$
+\phi_2 < 1, \qquad \phi_2 > -1, \qquad \phi_1 + \phi_2 < 1, \qquad
+\phi_2 - \phi_1 < 1.
+$$
+
+Each has a reading:
+
+- $\phi_2 < 1$ keeps the second lag from generating explosive persistence;
+- $\phi_2 > -1$ keeps oscillations from growing without bound;
+- $\phi_1 + \phi_2 < 1$ controls the two lags acting together;
+- $\phi_2 - \phi_1 < 1$ stops divergence when the lags offset each other.
+
+Together they carve out a triangle in $(\phi_1, \phi_2)$ space.
+
+```{r st-ar2-triangle, fig.height = 4.1, fig.cap = "The AR(2) stationarity triangle. Inside the shaded region the process is stationary; below the curve the roots are a complex pair and the series cycles."}
+tri <- data.frame(phi1 = c(-2, 2, 0), phi2 = c(-1, -1, 1))
+
+## phi1^2 + 4*phi2 = 0 separates real roots from complex ones.
+cx <- data.frame(phi1 = seq(-2, 2, length.out = 200))
+cx$phi2 <- -cx$phi1^2 / 4
+
+examples <- data.frame(
+  phi1 = c(0.5, 0.6, 0.3, -0.5),
+  phi2 = c(0.2, 0.5, 0.6, -0.6),
+  lab  = c("A", "B", "C", "D")
+)
+
+ggplot() +
+  geom_polygon(data = tri, aes(phi1, phi2),
+               fill = book_palette$fill, alpha = 0.6,
+               colour = book_palette$ink, linewidth = 0.6) +
+  geom_line(data = cx, aes(phi1, phi2), linetype = "dashed",
+            colour = book_palette$reject, linewidth = 0.6) +
+  geom_point(data = examples, aes(phi1, phi2), size = 2.6,
+             colour = book_palette$reject) +
+  geom_text(data = examples, aes(phi1, phi2, label = lab),
+            vjust = -0.9, size = 3.4) +
+  annotate("text", x = 0, y = 0.55, label = "real roots",
+           size = 3.2, colour = book_palette$ink) +
+  annotate("text", x = 0, y = -0.72, label = "complex roots: cycles",
+           size = 3.2, colour = book_palette$reject) +
+  labs(x = expression(phi[1]), y = expression(phi[2])) +
+  coord_fixed() +
+  theme_book()
+```
+
+Points A, C and D are inside the triangle and stationary. Point B,
+$(\phi_1, \phi_2) = (0.6, 0.5)$, sits just outside it: the first three
+inequalities hold, but $\phi_1 + \phi_2 = 1.1 > 1$, and that one failure is
+enough. Below the dashed parabola
+$\phi_1^2 + 4\phi_2 = 0$ the roots are complex, and the series oscillates on
+its way back to the mean instead of decaying smoothly.
+
+### AR(p), and checking it in R {#st-arp}
+
+The general case needs no new idea. For
+
+$$
+x_t = \phi_1 x_{t-1} + \cdots + \phi_p x_{t-p} + e_t,
+$$
+
+form $\phi(L) = 1 - \phi_1 L - \cdots - \phi_p L^p$, solve
+$\phi(z) = 0$ for its $p$ roots $z_1^*, \ldots, z_p^*$, and require
+
+$$
+|z_i^*| > 1 \quad \text{for all } i = 1, \ldots, p,
+$$
+
+that is, no root on or inside the unit circle.
+
+In R, `polyroot()` solves the polynomial directly. Note the coefficient order:
+`polyroot()` takes them from the constant upward, and $\phi(z)$ has
+coefficients $(1, -\phi_1, -\phi_2, \ldots, -\phi_p)$.
+
+```{r st-polyroot}
+ar_roots <- function(phi) {
+  z <- polyroot(c(1, -phi))
+  data.frame(root = round(z, 4), modulus = round(Mod(z), 4),
+             outside = Mod(z) > 1)
+}
+
+ar_roots(c(0.5, 0.2))     # point A: stationary
+```
+
+```{r st-polyroot-b}
+ar_roots(c(0.6, 0.5))     # point B: phi1 + phi2 > 1, not stationary
+```
+
+```{r st-polyroot-c}
+ar_roots(c(0.3, 0.6))     # point C: inside the triangle, stationary
+```
+
+```{r st-polyroot-unit}
+ar_roots(1)               # a random walk: the root sits exactly on the circle
+```
+
+Point B has one root with modulus 0.936 — inside the circle — so the process is
+explosive. Point D (not shown) has a complex conjugate pair of modulus 1.291:
+stationary, but cyclical, since it lies below the parabola. For the random walk
+the modulus is exactly 1.
+
+::: {.watchout}
+**A porting trap.** Stata's `estat aroots` and R's `vars::roots()` do *not*
+report the $z_i^*$ above. They report the eigenvalues of the companion matrix,
+which are the **reciprocals** $1/z_i^*$. So the condition flips:
+
+| | reports | stationary when |
+|:--|:--|:--|
+| `polyroot(c(1, -phi))` | roots of $\phi(z)$ | modulus **> 1** |
+| `estat aroots`, `vars::roots()` | $1/z_i^*$ | modulus **< 1** |
+
+Both are correct and they say the same thing. But reading one table with the
+other rule in your head inverts every conclusion, and the mistake is invisible
+because both produce plausible-looking numbers.
+
+```{r st-roots-reciprocal}
+phi <- c(0.5, 0.2)
+Mod(polyroot(c(1, -phi)))        # outside the circle
+1 / Mod(polyroot(c(1, -phi)))    # what aroots would print: inside
+```
+:::
+
+## Moving average processes and invertibility {#st-ma}
+
+Moving average models behave quite differently. For the MA(1),
+
+$$
+x_t = e_t + \theta e_{t-1},
+$$
+
+compute the moments directly. The mean is zero. The variance is
+$\sigma_e^2(1 + \theta^2)$, constant. The covariance at lag 1 is
+$\theta \sigma_e^2$, and at lag $h \geq 2$ it is zero. None of these depends on
+$t$.
+
+::: {.keyidea}
+An MA($q$) process with finite coefficients is **always** covariance
+stationary, whatever the values of $\theta_1, \ldots, \theta_q$. It is a finite
+weighted sum of stationary white noise terms, so it cannot wander. There is no
+stationarity restriction on an MA.
+:::
+
+What MA processes need instead is **invertibility**. The issue is
+identification, not stationarity: different $\theta$ values can produce
+identical autocorrelation structures, so the data cannot tell them apart.
+
+The MA(1) autocorrelation at lag 1 is
+
+$$
+\rho_1 = \frac{\theta}{1 + \theta^2},
+$$
+
+and substituting $1/\theta$ for $\theta$ leaves this unchanged:
+
+$$
+\frac{1/\theta}{1 + 1/\theta^2}
+= \frac{1/\theta}{(\theta^2 + 1)/\theta^2}
+= \frac{\theta}{1 + \theta^2}.
+$$
+
+```{r st-ma-identification}
+rho1 <- function(theta) theta / (1 + theta^2)
+c(theta_half = rho1(0.5), theta_two = rho1(2))
+```
+
+$\theta = 0.5$ and $\theta = 2$ give exactly the same $\rho_1 = 0.4$, and
+indeed the same autocorrelation function at every lag. The data contain nothing
+that could distinguish them.
+
+We resolve this by convention, choosing the representation that can be written
+as an infinite autoregression. Writing the MA(1) as $x_t = (1 + \theta L)e_t$
+and inverting,
+
+$$
+e_t = \frac{1}{1 + \theta L} x_t = x_t - \theta x_{t-1} + \theta^2 x_{t-2} - \cdots,
+$$
+
+a series which converges only if $|\theta| < 1$. So:
+
+$$
+\text{MA(1) is invertible} \iff |\theta| < 1,
+$$
+
+and in general an MA($q$) is invertible when the roots of
+$\theta(z) = 1 + \theta_1 z + \cdots + \theta_q z^q$ all lie outside the unit
+circle — the same geometric condition as before, applied to the MA polynomial.
+
+Of the pair $\{0.5, 2\}$ we therefore report $\theta = 0.5$. Estimation
+routines impose this automatically, which is why fitting an MA will never hand
+you back $\theta = 2$.
+
+::: {.deeper}
+The two conditions are duals. An AR is stationary when it can be written as an
+infinite MA ($|\beta| < 1$ makes $x_t = \sum \beta^j e_{t-j}$ converge); an MA
+is invertible when it can be written as an infinite AR. Stationarity is about
+whether the process has finite variance; invertibility is about whether the
+parameters can be identified from data. For an ARMA(1,1),
+
+$$
+(1 - \phi L)x_t = (1 + \theta L)e_t,
+$$
+
+the two apply independently: stationarity needs $|\phi| < 1$, invertibility
+needs $|\theta| < 1$, and the conditions do not interact.
+:::
+
+## Forms of non-stationarity {#st-nonstationary}
+
+Not all non-stationarity is the same, and the distinction determines the
+repair. Four processes, closely related in appearance and quite different in
+nature:
+
+**1. Random walk.** $y_t = y_{t-1} + e_t$. No anchor. Each shock is permanently
+absorbed into the level, since $y_t = y_0 + \sum_{j=1}^{t} e_j$. The variance is
+$t\sigma^2$, growing without bound.
+
+**2. Random walk with drift.** $y_t = \mu + y_{t-1} + e_t$. The same, plus a
+deterministic march of $\mu$ per period: $y_t = y_0 + \mu t + \sum e_j$.
+
+**3. Deterministic trend.** $y_t = \alpha + \beta t + e_t$. This one trends but
+is otherwise well behaved: shocks are *not* cumulated, and the series never
+strays far from the line $\alpha + \beta t$. Such a series is **trend
+stationary** — subtract the trend and what remains is stationary.
+
+**4. Random walk with drift and trend.**
+$y_t = \alpha + \beta t + y_{t-1} + e_t$. Both mechanisms at once, which turns
+out to need differencing *twice*.
+
+```{r st-four-nonstationary, fig.height = 6, fig.cap = "Four non-stationary processes. Numbers 1, 2 and 4 contain a unit root; number 3 only has a trend."}
+set.seed(12345)
+n <- 200
+t_idx <- seq_len(n)
+
+e1 <- rnorm(n); e2 <- rnorm(n); e3 <- rnorm(n); e4 <- rnorm(n)
+
+y1 <- numeric(n); y1[1] <- e1[1]
+for (i in 2:n) y1[i] <- y1[i - 1] + e1[i]                     # random walk
+
+y2 <- numeric(n); y2[1] <- e2[1]
+for (i in 2:n) y2[i] <- 0.5 + y2[i - 1] + e2[i]               # RW with drift
+
+y3 <- 2 + 0.1 * t_idx + e3                                    # deterministic trend
+
+y4 <- numeric(n); y4[1] <- e4[1]
+for (i in 2:n) y4[i] <- 2 + 0.1 * t_idx[i] + y4[i - 1] + e4[i] # RW + drift + trend
+
+ns <- data.frame(
+  t = rep(t_idx, 4),
+  y = c(y1, y2, y3, y4),
+  process = rep(c("1. Random walk",
+                  "2. Random walk with drift",
+                  "3. Deterministic trend",
+                  "4. Random walk with drift and trend"), each = n)
+)
+ns$process <- factor(ns$process, levels = unique(ns$process))
+
+ggplot(ns, aes(t, y)) +
+  geom_line(colour = book_palette$accent, linewidth = 0.6) +
+  facet_wrap(~ process, ncol = 2, scales = "free_y") +
+  labs(x = "Time", y = NULL) +
+  theme_book()
+```
+
+::: {.watchout}
+Panels 2 and 3 look alike — both climb steadily — and they are fundamentally
+different. In panel 3 a shock is forgotten by the next period; in panel 2 it is
+remembered forever. Forecasting them, or regressing them on anything, requires
+different treatment. Telling them apart from a plot is not possible, which is
+precisely the job of the unit root tests in
+Chapter \@ref(unit-roots).
+:::
+
+### Differencing, and the order of integration {#st-differencing}
+
+The repair for a unit root is to difference. If $y_t = y_{t-1} + e_t$ then
+
+$$
+\Delta y_t = y_t - y_{t-1} = e_t,
+$$
+
+which is white noise: stationary. For the random walk with drift,
+$\Delta y_t = \mu + e_t$ — stationary around $\mu$.
+
+A series that is non-stationary but becomes stationary after differencing $d$
+times is **integrated of order $d$**, written $y_t \sim I(d)$. A stationary
+series is $I(0)$; a random walk is $I(1)$; most macroeconomic series in levels
+are $I(1)$, and most in logs-and-differences are $I(0)$.
+
+```{r st-differencing-plot, fig.height = 5.4, fig.cap = "Differencing the four processes. The first three need one difference; the fourth still trends after one and needs a second."}
+dn <- data.frame(
+  t = rep(t_idx[-1], 4),
+  y = c(diff(y1), diff(y2), diff(y3), diff(y4)),
+  process = rep(c("1. diff(random walk)",
+                  "2. diff(RW with drift)",
+                  "3. diff(deterministic trend)",
+                  "4. diff(RW + drift + trend)"), each = n - 1)
+)
+dn$process <- factor(dn$process, levels = unique(dn$process))
+
+ggplot(dn, aes(t, y)) +
+  geom_line(colour = book_palette$reject, linewidth = 0.5) +
+  facet_wrap(~ process, ncol = 2, scales = "free_y") +
+  labs(x = "Time", y = NULL) +
+  theme_book()
+```
+
+Panels 1 and 2 are now stationary, as expected. Panel 4 is not — it still
+trends, because differencing a series containing both a unit root and a
+deterministic trend leaves the trend behind. A second difference fixes it, so
+that process is $I(2)$.
+
+```{r st-second-difference, fig.height = 2.7, fig.cap = "The second difference of process 4."}
+ggplot(data.frame(t = t_idx[-(1:2)], y = diff(diff(y4))), aes(t, y)) +
+  geom_hline(yintercept = 0, colour = "grey70") +
+  geom_line(colour = book_palette$reject, linewidth = 0.5) +
+  labs(title = "Second difference of the random walk with drift and trend",
+       x = "Time", y = NULL) +
+  theme_book()
+```
+
+Panel 3 repays a closer look. Differencing a trend-stationary series does
+remove the trend, but at a cost: it induces negative autocorrelation that was
+not there before. If $y_t = \alpha + \beta t + e_t$ then
+$\Delta y_t = \beta + e_t - e_{t-1}$, which is an MA(1) with $\theta = -1$ —
+and $|\theta| = 1$ is not invertible.
+
+```{r st-overdifferencing}
+round(acf(diff(y3), lag.max = 4, plot = FALSE)$acf[2:5], 3)
+```
+
+The lag-1 autocorrelation is close to $-0.5$, the theoretical value for an
+MA(1) with $\theta = -1$.
+
+::: {.keyidea}
+**Over-differencing is a real error, not a harmless precaution.** A
+trend-stationary series should be *detrended*, by including $t$ as a regressor;
+a unit-root series should be *differenced*. Applying the wrong remedy does not
+leave you where you started — it manufactures a non-invertible moving average
+component and distorts every standard error that follows.
+:::
+
+## Summary {#st-summary}
+
+- A series is **covariance stationary** if its mean and variance are constant
+  and $\mathrm{Cov}(X_t, X_{t+h})$ depends only on $h$. This is the condition
+  the standard estimators require.
+- Regressing unrelated integrated series on each other produces significant
+  results roughly **75% of the time** instead of 5%, and the problem worsens
+  with sample size.
+- An AR($p$) is stationary when every root of
+  $\phi(z) = 1 - \phi_1 z - \cdots - \phi_p z^p$ lies **outside** the unit
+  circle. For AR(1) this is $|\beta| < 1$; for AR(2) it is the triangle
+  $\phi_2 < 1$, $\phi_2 > -1$, $\phi_1 + \phi_2 < 1$, $\phi_2 - \phi_1 < 1$.
+- `polyroot()` reports roots needing modulus **> 1**; `estat aroots` and
+  `vars::roots()` report their reciprocals, needing modulus **< 1**.
+- MA processes are always stationary. What they need is **invertibility**,
+  $|\theta| < 1$, which identifies $\theta$ against its reciprocal.
+- A series is $I(d)$ if it is stationary after $d$ differences. **Difference** a
+  unit-root series; **detrend** a trend-stationary one. Over-differencing
+  introduces a non-invertible MA(1).
+
+## Looking ahead {#st-looking-ahead}
+
+We now have a criterion, and a clear picture of what goes wrong without it. The
+AR and MA processes used to illustrate the criterion were simulated from
+coefficients we chose.
+
+The next chapter turns them into models to be estimated: what AR and MA
+processes *are* as descriptions of economic behaviour, how their coefficients
+are estimated from data, and how to read the dynamics they imply.

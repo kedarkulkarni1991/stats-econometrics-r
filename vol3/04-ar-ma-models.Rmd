@@ -1,0 +1,517 @@
+# Autoregressive and Moving Average Models {#ar-ma}
+
+```{r setup-v3-04, include = FALSE}
+source("../_common.R")
+```
+
+Chapter \@ref(stationarity) used AR and MA processes to illustrate a condition.
+This chapter treats them as models: things with coefficients to be estimated
+from data and interpreted as statements about economic behaviour.
+
+There are only two building blocks, and they answer two different questions
+about how the past reaches the present.
+
+## Two ways of remembering {#ar-two-ways}
+
+::: {.keyidea}
+An **autoregression** says the series depends on *its own past values*. A
+**moving average** says it depends on *past shocks*. The distinction sounds
+slight and is not: it determines how long a disturbance lasts.
+:::
+
+In an AR model the variable feeds back on itself, so a shock that enters today
+is passed on to tomorrow through today's value, and on to the day after through
+tomorrow's, fading but never quite disappearing. In an MA model the shock
+enters, lingers for exactly as many periods as there are MA terms, and then is
+gone completely.
+
+Economic examples of each: output responds to its own lagged level because
+capital and employment are slow to adjust — that is autoregressive. Revisions
+to a statistical series, or the effect of a one-off strike, enter as shocks that
+affect a few periods and then vanish — that is a moving average.
+
+## The AR(1) model {#ar-ar1}
+
+The first-order autoregression is
+
+$$
+x_t = \phi x_{t-1} + e_t, \qquad e_t \sim \mathrm{WN}(0, \sigma_e^2),
+$$
+
+or, more usefully for interpretation, in deviation-from-mean form
+
+$$
+x_t - \mu = \phi (x_{t-1} - \mu) + e_t.
+$$
+
+The second version makes the behaviour obvious: the gap between the series and
+its long-run mean shrinks by a factor of $\phi$ each period. With $\phi = 0.5$,
+half the gap closes every period; with $\phi = 0.95$, only 5% of it does.
+
+Substituting repeatedly gives the **moving average representation**,
+
+$$
+x_t - \mu = e_t + \phi e_{t-1} + \phi^2 e_{t-2} + \phi^3 e_{t-3} + \cdots
+= \sum_{j=0}^{\infty} \phi^j e_{t-j},
+$$
+
+which converges exactly when $|\phi| < 1$ — the stationarity condition of
+Chapter \@ref(stationarity), arrived at from the other direction. Every
+stationary AR(1) *is* an MA($\infty$) with geometrically declining weights.
+
+From this representation the moments follow:
+
+$$
+E[x_t] = \mu, \qquad
+\mathrm{Var}(x_t) = \frac{\sigma_e^2}{1 - \phi^2}, \qquad
+\mathrm{Cov}(x_t, x_{t-h}) = \frac{\phi^h \sigma_e^2}{1 - \phi^2},
+$$
+
+and dividing the covariance by the variance gives the autocorrelation function
+
+$$
+\rho_h = \phi^h.
+$$
+
+::: {.intuition}
+$\rho_h = \phi^h$ is the signature of an AR(1), and it is what
+Chapter \@ref(arma-selection) uses to identify one. The autocorrelations decay
+geometrically — never reaching zero, always shrinking. Note also what happens
+to the variance as $\phi \to 1$: $\sigma_e^2/(1-\phi^2)$ explodes. The
+non-stationary case is the limit in which the variance becomes infinite.
+:::
+
+```{r ar-phi-comparison, fig.height = 5.4, fig.cap = "AR(1) paths and autocorrelation functions for three values of phi, all driven by the same shocks."}
+library(ggplot2)
+set.seed(99)
+n <- 150
+e <- rnorm(n)
+
+ar1_path <- function(phi) {
+  x <- numeric(n); x[1] <- e[1]
+  for (t in 2:n) x[t] <- phi * x[t - 1] + e[t]
+  x
+}
+
+phis <- c(0.3, 0.7, 0.95)
+paths <- do.call(rbind, lapply(phis, function(p)
+  data.frame(t = seq_len(n), x = ar1_path(p),
+             lab = paste0("phi = ", p))))
+
+acfs <- do.call(rbind, lapply(phis, function(p)
+  data.frame(h = 0:15, rho = p^(0:15), lab = paste0("phi = ", p))))
+
+p1 <- ggplot(paths, aes(t, x)) +
+  geom_hline(yintercept = 0, colour = "grey70") +
+  geom_line(colour = book_palette$accent, linewidth = 0.55) +
+  facet_wrap(~ lab, ncol = 1, scales = "free_y") +
+  labs(title = "Simulated paths (same shocks)", x = "Time", y = NULL) +
+  theme_book()
+
+p2 <- ggplot(acfs, aes(h, rho)) +
+  geom_hline(yintercept = 0, colour = "grey70") +
+  geom_segment(aes(xend = h, yend = 0), colour = book_palette$ink) +
+  geom_point(size = 1.4, colour = book_palette$reject) +
+  facet_wrap(~ lab, ncol = 1) +
+  labs(title = "Theoretical ACF: rho(h) = phi^h", x = "Lag h", y = NULL) +
+  theme_book()
+
+gridExtra::grid.arrange(p1, p2, ncol = 2)
+```
+
+The same shocks produce visibly different series. At $\phi = 0.3$ the series
+barely remembers anything; at $\phi = 0.95$ it drifts in long slow excursions
+that could easily be mistaken for a trend.
+
+## Estimating an AR(1) {#ar-estimating}
+
+Two estimators are in common use and they do not agree.
+
+**Ordinary least squares.** Regress $x_t$ on $x_{t-1}$. The lagged dependent
+variable is not strictly exogenous — $x_{t-1}$ is correlated with past errors by
+construction — so OLS is *biased* in finite samples. It is nonetheless
+consistent, and for a stationary series with a reasonable sample size it is
+perfectly serviceable.
+
+**Maximum likelihood.** Assume normal errors and maximise the exact likelihood.
+This uses the first observation efficiently rather than throwing it away, and
+is what `arima()` does by default.
+
+The first example from the course uses three years of monthly sales.
+
+```{r ar-sales-data, fig.height = 2.9, fig.cap = "Monthly sales over three years."}
+sales <- read.csv("../data/monthly-sales.csv")
+
+ggplot(sales, aes(t, sales)) +
+  geom_line(colour = book_palette$accent, linewidth = 0.7) +
+  labs(title = "Monthly sales", x = "Month", y = "Sales") +
+  theme_book()
+```
+
+```{r ar-sales-fit}
+n <- nrow(sales)
+
+## OLS without an intercept -- the direct translation of
+##   regress sales l1.sales, nocons
+ols <- lm(sales$sales[-1] ~ sales$sales[-n] + 0)
+
+## Maximum likelihood, also without a mean term -- arima sales, ar(1) nocons
+mle <- arima(sales$sales, order = c(1, 0, 0), include.mean = FALSE)
+
+round(c(ols = unname(coef(ols)), mle = unname(coef(mle))), 4)
+```
+
+OLS gives $\hat\phi = 0.992$ and maximum likelihood $\hat\phi = 0.966$. Both are
+suspiciously close to one, and that should prompt a question rather than a
+conclusion.
+
+::: {.watchout}
+**Fitting an AR(1) with no intercept to a series that does not have mean zero
+is a trap, and the output gives no warning.**
+
+Look at the sales series: it climbs from around 180 to around 500. Its mean is
+nowhere near zero. A model with no intercept has only one parameter with which
+to explain a series sitting far from the origin, so $\phi$ is pushed towards 1
+in order to carry the level forward from period to period. The estimate is
+describing the *mean*, not the *persistence*.
+
+Worse, $\hat\phi = 0.992$ puts the characteristic root at $1/0.992 = 1.008$ —
+outside the unit circle by a whisker, so the model is formally stationary and
+nothing flags a problem.
+:::
+
+The next example shows exactly how much damage this does.
+
+### India's GDP growth: a cautionary case {#ar-india-growth}
+
+Take India's annual real GDP, convert it to a growth rate, and fit an AR(1).
+The growth rate is plainly stationary — it has no trend — so this should be
+straightforward.
+
+```{r ar-india-growth-data, fig.height = 2.9, fig.cap = "India's annual real GDP growth rate. Stationary, with a mean of about 5%."}
+gdp <- read.csv("../data/india-gdp-annual.csv")
+gdp$lngdp <- log(gdp$gdp)
+growth <- 100 * diff(gdp$lngdp)
+
+ggplot(data.frame(year = gdp$year[-1], growth = growth),
+       aes(year, growth)) +
+  geom_hline(yintercept = mean(growth), linetype = "dashed",
+             colour = book_palette$reject) +
+  geom_line(colour = book_palette$accent, linewidth = 0.7) +
+  annotate("text", x = min(gdp$year) + 6, y = mean(growth) + 1.4,
+           label = paste0("mean = ", round(mean(growth), 2), "%"),
+           colour = book_palette$reject, size = 3.3) +
+  labs(title = "India: real GDP growth", x = NULL, y = "Per cent") +
+  theme_book()
+```
+
+Now fit the model both ways.
+
+```{r ar-india-nocons}
+without_constant <- arima(growth, order = c(1, 0, 0), include.mean = FALSE)
+with_constant    <- arima(growth, order = c(1, 0, 0))
+
+round(c(`phi, no constant`   = unname(coef(without_constant)),
+        `phi, with constant` = unname(coef(with_constant)[1]),
+        `estimated mean`     = unname(coef(with_constant)[2])), 4)
+```
+
+The two specifications disagree completely. Without a constant,
+$\hat\phi = 0.72$: growth looks strongly persistent, a good year predicting
+another good year. With a constant, $\hat\phi = 0.009$: growth has essentially
+no memory at all.
+
+Only the second is right. Here is the arithmetic that produces the illusion.
+OLS with no intercept estimates
+
+$$
+\hat\phi = \frac{\sum_t x_t x_{t-1}}{\sum_t x_{t-1}^2},
+$$
+
+which contains no deviations from the mean. With $\bar{x} = 5.02$, the products
+$x_t x_{t-1}$ are overwhelmingly positive simply because both terms are
+positive — nothing to do with persistence.
+
+```{r ar-india-arithmetic}
+y <- growth[-1]
+x <- growth[-length(growth)]
+
+round(c(
+  `raw (no intercept)` = sum(y * x) / sum(x^2),
+  `demeaned`           = sum((y - mean(growth)) * (x - mean(growth))) /
+                         sum((x - mean(growth))^2)
+), 4)
+```
+
+The raw ratio is 0.73; once the series is demeaned it collapses to 0.009. The
+"persistence" was the mean all along.
+
+Two further checks confirm that growth carries no useful memory.
+
+```{r ar-india-whitenoise}
+round(acf(growth, lag.max = 5, plot = FALSE)$acf[2:6], 3)
+```
+
+```{r ar-india-ljungbox}
+Box.test(growth, lag = 10, type = "Ljung-Box")
+```
+
+Every autocorrelation is tiny, and the Ljung–Box test cannot reject white noise
+($p = 0.42$). India's real GDP growth over 1961–2023 is, to a good
+approximation, random variation around 5% a year.
+
+::: {.keyidea}
+**Always include the constant unless you have a definite reason not to.**
+Stata's `nocons` and R's `include.mean = FALSE` impose that the series has mean
+zero. For a growth rate, a yield, or an interest rate, that is simply false, and
+the AR coefficient will absorb the mean and masquerade as persistence.
+
+Reserve the no-constant specification for series you have already demeaned, or
+for residuals.
+:::
+
+::: {.deeper}
+The substantive implication deserves a moment. If GDP growth is white noise,
+then the *level* of log GDP is a random walk with drift, and a recession is not
+followed by a compensating catch-up — the lost output is never recovered. That
+is a strong claim about the Indian economy, and it follows from a lag-1
+autocorrelation of 0.009 rather than from any theory. Chapter
+\@ref(structural-breaks) revisits it, because a series with breaks in its mean
+growth rate can appear memoryless when it is nothing of the kind.
+:::
+
+## The AR(p) model {#ar-arp}
+
+More lags, same idea:
+
+$$
+x_t = c + \phi_1 x_{t-1} + \phi_2 x_{t-2} + \cdots + \phi_p x_{t-p} + e_t.
+$$
+
+Extra lags let the series do things an AR(1) cannot, in particular oscillate.
+An AR(1) with $\phi > 0$ can only decay smoothly back to the mean; an AR(2)
+with complex roots overshoots and cycles.
+
+```{r ar-arp-fit}
+ar3 <- arima(growth, order = c(3, 0, 0))
+round(coef(ar3), 4)
+```
+
+```{r ar-arp-roots}
+## Stationarity check, using the convention of Chapter 3: modulus > 1.
+phi_hat <- coef(ar3)[1:3]
+round(Mod(polyroot(c(1, -phi_hat))), 3)
+```
+
+All three roots lie outside the unit circle, so the fitted AR(3) is stationary.
+None of its coefficients is large, which is what we should expect given that the
+series is close to white noise.
+
+## Moving average models {#ar-ma-models}
+
+The MA(1) is
+
+$$
+x_t = \mu + e_t + \theta e_{t-1},
+$$
+
+and the MA($q$) extends it to $q$ lagged shocks. The crucial structural feature
+is the autocorrelation function. For the MA(1),
+
+$$
+\rho_1 = \frac{\theta}{1 + \theta^2}, \qquad \rho_h = 0 \ \text{ for } h \geq 2.
+$$
+
+It **cuts off**. An MA($q$) has $\rho_h = 0$ for all $h > q$, exactly, not
+approximately.
+
+```{r ar-ma-vs-ar, fig.height = 3.4, fig.cap = "Theoretical autocorrelations. The AR decays forever; the MA stops dead after lag q."}
+cmp <- rbind(
+  data.frame(h = 0:10, rho = 0.7^(0:10), model = "AR(1), phi = 0.7"),
+  data.frame(h = 0:10, rho = c(1, 0.6 / (1 + 0.6^2), rep(0, 9)),
+             model = "MA(1), theta = 0.6"),
+  data.frame(h = 0:10,
+             rho = c(1, (0.6 + 0.6 * 0.4) / (1 + 0.6^2 + 0.4^2),
+                     0.4 / (1 + 0.6^2 + 0.4^2), rep(0, 8)),
+             model = "MA(2), theta = (0.6, 0.4)")
+)
+
+ggplot(cmp, aes(h, rho)) +
+  geom_hline(yintercept = 0, colour = "grey70") +
+  geom_segment(aes(xend = h, yend = 0), colour = book_palette$ink) +
+  geom_point(size = 1.5, colour = book_palette$reject) +
+  facet_wrap(~ model, ncol = 3) +
+  labs(x = "Lag h", y = expression(rho[h])) +
+  theme_book()
+```
+
+::: {.keyidea}
+This contrast is the basis of model identification:
+
+| | ACF | PACF |
+|:--|:--|:--|
+| AR($p$) | decays geometrically | cuts off after lag $p$ |
+| MA($q$) | cuts off after lag $q$ | decays geometrically |
+
+Chapter \@ref(arma-selection) puts it to work on real data.
+:::
+
+Fitting an MA to the growth series, for completeness:
+
+```{r ar-ma-fit}
+ma1 <- arima(growth, order = c(0, 0, 1))
+round(coef(ma1), 4)
+```
+
+$\hat\theta = 0.006$, comfortably inside the invertibility region and
+indistinguishable from zero — the same verdict as the AR(1).
+
+## ARMA models {#ar-arma}
+
+Combining both gives the ARMA($p, q$):
+
+$$
+x_t = c + \phi_1 x_{t-1} + \cdots + \phi_p x_{t-p}
+      + e_t + \theta_1 e_{t-1} + \cdots + \theta_q e_{t-q},
+$$
+
+or compactly $\phi(L) x_t = c + \theta(L) e_t$. Stationarity depends on the
+roots of $\phi$, invertibility on the roots of $\theta$, and the two conditions
+do not interact.
+
+The practical reason to use ARMA is parsimony. A series needing an AR(6) can
+often be captured by an ARMA(1,1) with two parameters instead of six. Fewer
+parameters mean tighter standard errors and better forecasts.
+
+::: {.watchout}
+ARMA models can be **over-parameterised**. If $\phi(L)$ and $\theta(L)$ share a
+root, it cancels, and an ARMA(2,2) collapses to an ARMA(1,1) — with the model
+unidentified at that point and the optimiser wandering. Symptoms are enormous
+standard errors, estimates that move substantially when you change the starting
+values, and convergence warnings. The response is a smaller model.
+:::
+
+## Impulse responses {#ar-irf}
+
+The cleanest way to see the difference between the two families is to ask: if a
+one-unit shock hits today and nothing else happens, where is the series in
+$h$ periods?
+
+That function of $h$ is the **impulse response function**. For an AR(1) it is
+$\phi^h$ — geometric decay. For an MA($q$) it is $\theta_h$ for $h \leq q$ and
+zero after.
+
+```{r ar-irf-plot, fig.height = 3.3, fig.cap = "Impulse responses. The AR(1) decays geometrically and never quite reaches zero; the MA(2) is finished after two periods."}
+h <- 0:12
+
+irf <- rbind(
+  data.frame(h = h, resp = 0.7^h, model = "AR(1), phi = 0.7"),
+  data.frame(h = h, resp = 1^h,   model = "Random walk, phi = 1"),
+  data.frame(h = h, resp = c(1, 0.6, 0.4, rep(0, 10)),
+             model = "MA(2), theta = (0.6, 0.4)")
+)
+
+ggplot(irf, aes(h, resp)) +
+  geom_hline(yintercept = 0, colour = "grey70") +
+  geom_line(colour = book_palette$accent, linewidth = 0.7) +
+  geom_point(size = 1.4, colour = book_palette$reject) +
+  facet_wrap(~ model, ncol = 3) +
+  labs(x = "Periods after the shock", y = "Response") +
+  theme_book()
+```
+
+The middle panel is the point of Chapter \@ref(stationarity) in one picture. A
+random walk's impulse response is flat at 1: the shock never decays, which is
+what "a permanent effect" means and why such a series has no mean to return to.
+
+::: {.inr}
+Stata produces these with `irf create` and `irf graph irf`. In R, use
+`ARMAacf()` for autocorrelations and `ARMAtoMA()` for the impulse response —
+the MA($\infty$) weights are exactly the impulse response.
+
+```{r ar-armatoma}
+round(ARMAtoMA(ar = 0.7, lag.max = 6), 4)              # AR(1): phi^h
+round(ARMAtoMA(ar = 0.5, ma = 0.4, lag.max = 6), 4)    # ARMA(1,1)
+```
+
+For a fitted model, `predict()` gives forecasts and standard errors directly.
+:::
+
+## Forecasting {#ar-forecast}
+
+Forecasts follow from the model mechanically. For an AR(1) in deviation form,
+
+$$
+\hat x_{t+h} - \mu = \phi^h (x_t - \mu),
+$$
+
+so the forecast decays geometrically from the last observation towards the
+long-run mean, arriving there in the limit. For an MA($q$), forecasts more
+than $q$ periods ahead are just $\mu$: the model has nothing left to say.
+
+```{r ar-forecast-plot, fig.height = 3.4, fig.cap = "Ten-year forecast of India's GDP growth from an AR(1) with a constant, with a 95% interval."}
+fc <- predict(with_constant, n.ahead = 10)
+
+last_year <- max(gdp$year)
+hist_df <- data.frame(year = gdp$year[-1], growth = growth)
+fc_df <- data.frame(
+  year = (last_year + 1):(last_year + 10),
+  growth = as.numeric(fc$pred),
+  lo = as.numeric(fc$pred - 1.96 * fc$se),
+  hi = as.numeric(fc$pred + 1.96 * fc$se)
+)
+
+ggplot() +
+  geom_ribbon(data = fc_df, aes(year, ymin = lo, ymax = hi),
+              fill = book_palette$fill, alpha = 0.55) +
+  geom_line(data = hist_df, aes(year, growth),
+            colour = book_palette$ink, linewidth = 0.6) +
+  geom_line(data = fc_df, aes(year, growth),
+            colour = book_palette$reject, linewidth = 0.8,
+            linetype = "dashed") +
+  labs(title = "India GDP growth: forecast from an AR(1)",
+       x = NULL, y = "Per cent") +
+  theme_book()
+```
+
+The forecast is a flat line at roughly 5%, because $\hat\phi \approx 0$ leaves
+nothing to extrapolate from. That is not a failure of the model; it is the
+correct answer when a series is white noise. The honest forecast of next year's
+growth is its historical mean, and the interval is wide.
+
+::: {.watchout}
+Had we used the no-constant model with $\hat\phi = 0.72$, the forecast would
+have shown growth gliding smoothly down from its last value — a far more
+interesting picture, and an artefact. Specification error does not usually
+announce itself in the output; it announces itself in the forecast looking too
+good.
+:::
+
+## Summary {#ar-summary}
+
+- An **AR** model relates a series to its own past; an **MA** model relates it
+  to past shocks. AR shocks decay geometrically and forever, MA shocks vanish
+  after $q$ periods.
+- A stationary AR(1) has the MA($\infty$) representation
+  $x_t - \mu = \sum_j \phi^j e_{t-j}$, variance $\sigma_e^2/(1-\phi^2)$, and
+  autocorrelations $\rho_h = \phi^h$.
+- **Omitting the constant from an AR fitted to a series with a non-zero mean
+  inflates $\phi$**, because the AR coefficient absorbs the mean. India's GDP
+  growth gives $\hat\phi = 0.72$ without a constant and $\hat\phi = 0.009$ with
+  one; the second is correct and the series is white noise.
+- MA models **cut off** in the ACF; AR models cut off in the PACF. That
+  asymmetry identifies which family a series belongs to.
+- **ARMA** combines both for parsimony, at the risk of over-parameterisation
+  through common roots.
+- The **impulse response** is $\phi^h$ for an AR(1) and flat at 1 for a random
+  walk — the difference between a transitory and a permanent shock.
+
+## Looking ahead {#ar-looking-ahead}
+
+We can now estimate an AR, an MA, or an ARMA once we have decided which one to
+estimate. That decision has so far been made by inspection.
+
+The next chapter makes it properly: reading the sample ACF and PACF to identify
+candidate models, and using information criteria to choose among them. It also
+confronts the awkward fact that the two approaches frequently disagree, and
+that AIC and BIC can point to different models on the same data.

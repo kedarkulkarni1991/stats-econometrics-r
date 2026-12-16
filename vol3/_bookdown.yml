@@ -10,6 +10,8 @@ rmd_files:
   - "index.Rmd"
   - "01-panel-data.Rmd"
   - "02-time-series-data.Rmd"
+  - "03-stationarity.Rmd"
+  - "04-ar-ma-models.Rmd"
 
 language:
   ui:
