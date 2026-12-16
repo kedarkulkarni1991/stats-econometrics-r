@@ -1,1 +1,4 @@
 st-spurious-mc	reps	spurious_once
+ur-null-distribution	df_stat	stats	.Random.seed
+ur-power-mc	grid	reject_rate
+sb-perron-mc	adf_rejects	no_break	with_break	.Random.seed

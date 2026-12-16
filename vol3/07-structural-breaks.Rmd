@@ -1,0 +1,439 @@
+# Structural Breaks {#structural-breaks}
+
+```{r setup-v3-07, include = FALSE}
+source("../_common.R")
+## Loaded here rather than inside a cached chunk: when the cache is used the
+## chunk body is skipped, so a library() call inside it never runs.
+suppressMessages({
+  library(ggplot2)
+  library(urca)
+  library(strucchange)
+})
+```
+
+Chapter \@ref(unit-roots) closed on an awkward observation: a stationary series
+whose mean shifts partway through the sample can look exactly like a series
+with a unit root. This chapter takes that seriously.
+
+A **structural break** is a change in the parameters of the relationship being
+estimated — a shift in a mean, a trend, a slope, or a variance, occurring at
+some date within the sample. Every model so far has assumed the parameters are
+constant over the whole period. For Indian macroeconomic data covering 1950 to
+2024, that assumption is heroic.
+
+## Why breaks matter {#sb-why}
+
+::: {.keyidea}
+A break means the question "what is the effect of $X$ on $Y$?" has more than
+one answer, depending on when you ask. Estimating a single coefficient over a
+sample containing a break gives an average of regimes that may never have
+described any actual period.
+:::
+
+Three consequences, in order of how much trouble they cause.
+
+**Estimates become uninterpretable.** A single trend fitted across a break is an
+average of the pre- and post-break trends, weighted by sample size. If India
+grew at 3.7% before 1980 and 6.2% after 2000, the fitted "Indian growth rate"
+describes neither era.
+
+**Forecasts fail.** A model fitted to the old regime and projected into the new
+one is wrong in a systematic direction, and it was most confident just before it
+broke.
+
+**Other tests become unreliable.** This is the serious one. A break in the mean
+will make a stationary series fail an ADF test, so the whole apparatus of
+Chapter \@ref(unit-roots) can be derailed by a break the analyst never looked
+for.
+
+### How badly? {#sb-perron}
+
+The third point is usually stated as a caveat. It deserves a demonstration,
+because the magnitude of the problem is extreme.
+
+Generate a series that is genuinely stationary — white noise, no persistence
+whatsoever — except that its mean shifts from 0 to 5 halfway through. Then run
+an ADF test on it.
+
+```{r sb-perron-mc, cache = TRUE}
+set.seed(11)
+
+adf_rejects <- function(y) {
+  s <- suppressWarnings(summary(ur.df(y, type = "drift", lags = 1)))
+  s@teststat[1] < s@cval[1, "5pct"]
+}
+
+with_break <- replicate(1000, adf_rejects(c(rnorm(50, 0), rnorm(50, 5))))
+no_break   <- replicate(1000, adf_rejects(c(rnorm(50, 0), rnorm(50, 0))))
+
+c(`rejects, with a mean break` = mean(with_break),
+  `rejects, no break`          = mean(no_break))
+```
+
+Without the break, the ADF test correctly identifies the series as stationary
+**100%** of the time. With the break, it does so **0%** of the time. Not
+occasionally, not with reduced power — never.
+
+```{r sb-perron-plot, fig.height = 2.9, echo = FALSE, fig.cap = "One realisation. This series is white noise with a shift in its mean, and an ADF test will call it a unit root every time."}
+set.seed(11)
+demo <- data.frame(t = 1:100, y = c(rnorm(50, 0), rnorm(50, 5)))
+
+ggplot(demo, aes(t, y)) +
+  geom_line(colour = book_palette$accent, linewidth = 0.6) +
+  geom_segment(aes(x = 1, xend = 50, y = 0, yend = 0),
+               colour = book_palette$reject, linewidth = 0.9) +
+  geom_segment(aes(x = 51, xend = 100, y = 5, yend = 5),
+               colour = book_palette$reject, linewidth = 0.9) +
+  geom_vline(xintercept = 50.5, linetype = "dashed", colour = "grey45") +
+  labs(title = "White noise with a break in the mean",
+       x = "Time", y = NULL) +
+  theme_book()
+```
+
+::: {.watchout}
+Looking at that plot, the reason is clear enough. The series spends the first
+half below the eventual average and the second half above it, so a regression of
+$\Delta y_t$ on $y_{t-1}$ sees no tendency to revert — the "mean" it is
+reverting to does not exist at any point in the sample.
+
+Perron argued in 1989 that much of the published evidence for unit roots in
+macroeconomic series is really evidence of unattended structural breaks. These
+two simulations are why that argument was taken seriously.
+:::
+
+## The Chow test: a known break date {#sb-chow}
+
+The simplest case is one where theory or history names the date. The **Chow
+test** asks whether the regression coefficients differ before and after it.
+
+The mechanics are the interaction-dummy approach from
+[Volume II, Unit 10](../vol2/dummy-variables.html). Define
+$D_t = 1$ after the break and 0 before, and estimate
+
+$$
+y_t = \beta_0 + \beta_1 x_t + \delta_0 D_t + \delta_1 (D_t \times x_t) + e_t.
+$$
+
+Then $\delta_0$ is the change in intercept and $\delta_1$ the change in slope.
+The null of no break is the joint restriction
+$H_0: \delta_0 = \delta_1 = 0$, tested with an $F$ test.
+
+### Savings and income {#sb-savings}
+
+The course example uses US savings and income from 1970 to 1995, with a
+candidate break at 1981.
+
+```{r sb-savings-plot, fig.height = 3.3, fig.cap = "Savings against income, fitted separately for the two sub-periods."}
+si <- read.csv("../data/savings-income.csv")
+si$period <- ifelse(si$year > 1981, "After 1981", "1981 and before")
+
+ggplot(si, aes(income, savings, colour = period)) +
+  geom_point(size = 2) +
+  geom_smooth(method = "lm", se = FALSE, linewidth = 0.8) +
+  scale_colour_manual(values = c(`1981 and before` = book_palette$accent,
+                                 `After 1981` = book_palette$reject)) +
+  labs(title = "Savings and income, 1970-1995",
+       x = "Income", y = "Savings", colour = NULL) +
+  theme_book() + theme(legend.position = "top")
+```
+
+The two lines have visibly different slopes. The test puts a number on it.
+
+```{r sb-chow-test}
+si$D <- as.integer(si$year > 1981)
+
+unrestricted <- lm(savings ~ income * D, data = si)
+restricted   <- lm(savings ~ income,     data = si)
+
+anova(restricted, unrestricted)
+```
+
+$F = 10.69$ on $(2, 22)$ degrees of freedom, $p = 0.0006$: the null of no break
+is rejected decisively.
+
+```{r sb-chow-coefs}
+round(coef(summary(unrestricted)), 4)
+```
+
+Both components shift. The marginal propensity to save out of income is 0.080
+before 1981 and $0.080 - 0.066 = 0.015$ after — it falls by more than
+three-quarters — while the intercept rises by 152.5. Savings became much less
+responsive to income.
+
+::: {.inr}
+Stata offers `estat sbknown, break(1971)` after a time series regression, which
+performs the same test. In R the interaction regression above is the direct and
+transparent route, and `strucchange::sctest(..., type = "Chow", point = k)`
+gives it as a single call.
+
+```{r sb-sctest-chow}
+sctest(savings ~ income, data = si, type = "Chow",
+       point = which(si$year == 1981))
+```
+
+The same conclusion, reported as a $\chi^2$.
+:::
+
+::: {.watchout}
+**The Chow test requires the break date to be chosen independently of the
+data.** If you look at the series, notice where it bends, and then test that
+date, the reported $p$-value is meaningless — you have already used the data to
+pick the hypothesis, and the critical values do not account for the search.
+
+This is not a technicality. Choosing the most promising-looking date and
+applying Chow's critical values will reject far more often than the nominal
+size. If the date comes from inspection rather than from history, you need the
+tests of the next section.
+:::
+
+## Unknown break dates {#sb-unknown}
+
+Usually we do not know the date. The natural idea is to try every possible one
+and take the largest test statistic — the **sup-F** or Quandt test — and then
+use critical values that account for having searched.
+
+Two practical requirements:
+
+**Trimming.** Each segment must contain enough observations to estimate the
+model. Trimming at 15% means no break is considered in the first or last 15% of
+the sample. Trimming is not a nuisance parameter to be minimised: a break found
+three observations from the end is not a break, it is an outlier.
+
+**Multiple breaks.** Bai and Perron extended this to $m$ breaks jointly,
+choosing their number and location by minimising the total residual sum of
+squares subject to the trimming constraint, and then selecting $m$ by an
+information criterion. This is what Stata's `xtbreak` does and what
+`strucchange::breakpoints()` does in R.
+
+### India's growth path {#sb-india}
+
+The course applies this to India's log GDP, on the 2011–12 base series running
+from 1950–51 to 2024–25.
+
+```{r sb-india-data, fig.height = 3, fig.cap = "India's real GDP in logs. The slope is the growth rate; it does not look constant."}
+ind <- read.csv("../data/india-gdp-baseyears.csv")
+ind$ln <- log(ind$gdp_1112)
+ind$t  <- seq_len(nrow(ind))
+
+ggplot(ind, aes(year_start, ln)) +
+  geom_line(colour = book_palette$accent, linewidth = 0.7) +
+  labs(title = "India: log real GDP, 1950-51 to 2024-25",
+       x = NULL, y = "log GDP") +
+  theme_book()
+```
+
+Because the slope of a log series *is* its growth rate, we test for breaks in a
+regression on a time trend — `ln ~ t`, the equivalent of Stata's
+`xtbreak test lngdp1112 time`. A break in this regression is a change in the
+growth rate.
+
+First, is there any break at all?
+
+```{r sb-india-supf}
+sctest(ln ~ t, data = ind, type = "supF", h = 0.20)
+```
+
+Emphatically yes. Now locate them.
+
+```{r sb-india-breaks}
+bp20 <- breakpoints(ln ~ t, data = ind, h = 0.20)
+bp15 <- breakpoints(ln ~ t, data = ind, h = 0.15)
+
+list(`trim 0.20` = ind$year[bp20$breakpoints],
+     `trim 0.15` = ind$year[bp15$breakpoints])
+```
+
+With 20% trimming, two breaks: 1978–79 and 2004–05. With 15% trimming, three:
+1978–79, **1990–91** and 2013–14.
+
+::: {.keyidea}
+The 15% trim finds 1990–91. The 20% trim cannot: with 75 observations, 20%
+trimming requires segments of at least 15 years, and a break at 1990–91 sits
+too close to the one at 1978–79 to be admissible.
+
+A break at 1990–91 is, of course, exactly the date an economist would predict —
+the balance of payments crisis and the liberalisation that followed. The
+trimming parameter is therefore not an innocuous technical choice: it decides
+whether the single most important date in post-independence Indian economic
+history is visible to the procedure at all.
+:::
+
+How many breaks does the information criterion want?
+
+```{r sb-india-bic}
+round(summary(bp15)$RSS, 4)
+```
+
+BIC is minimised at three breaks ($-297.8$), with two close behind ($-296.6$).
+The improvement from zero to one break is enormous; beyond three it deteriorates.
+
+### How precise are those dates? {#sb-india-ci}
+
+A break date is an estimate and carries uncertainty, which is easy to forget
+once a year has been named.
+
+```{r sb-india-confint}
+ci <- confint(bp15)
+data.frame(
+  lower = ind$year[ci$confint[, 1]],
+  break_at = ind$year[ci$confint[, 2]],
+  upper = ind$year[ci$confint[, 3]]
+)
+```
+
+The first two breaks are pinned down tightly: 1978–79 to within a year either
+side, and 1990–91 to within 1989–90 and 1991–92. The third is not — its interval
+runs from 1997–98 to 2014–15, nearly two decades.
+
+::: {.watchout}
+Reporting "a break in 2013–14" without that interval would be badly misleading.
+The data support the claim that *something* changed in the later part of the
+sample; they do not identify when. The first two breaks can be discussed as
+dates; the third can only be discussed as a regime.
+:::
+
+### What changed {#sb-india-segments}
+
+The substance is in the segment slopes, each one an average growth rate.
+
+```{r sb-india-segments}
+brk <- bp15$breakpoints
+starts <- c(1, brk + 1)
+ends   <- c(brk, nrow(ind))
+
+segs <- do.call(rbind, lapply(seq_along(starts), function(i) {
+  d <- ind[starts[i]:ends[i], ]
+  data.frame(from = d$year[1], to = d$year[nrow(d)],
+             years = nrow(d),
+             growth_pct = round(100 * coef(lm(ln ~ t, data = d))[["t"]], 2))
+}))
+segs
+```
+
+```{r sb-india-segment-plot, fig.height = 3.2, fig.cap = "Log GDP with the three estimated breaks and the trend fitted within each segment."}
+ind$fitted <- fitted(bp15)
+
+ggplot(ind, aes(year_start)) +
+  geom_vline(xintercept = ind$year_start[brk], linetype = "dashed",
+             colour = "grey45") +
+  geom_line(aes(y = ln), colour = book_palette$soft, linewidth = 1.3) +
+  geom_line(aes(y = fitted), colour = book_palette$reject, linewidth = 0.7) +
+  labs(title = "Piecewise trends in India's log GDP",
+       subtitle = "Dashed lines mark the estimated breaks",
+       x = NULL, y = "log GDP") +
+  theme_book()
+```
+
+The story is one of successive acceleration: about **3.7%** a year until
+1978–79, **5.4%** through to 1990–91, **6.2%** from then until the 2010s, and
+**5.2%** since. The familiar "Hindu rate of growth" and its abandonment appear
+directly in the segment slopes, without having been assumed.
+
+::: {.deeper}
+Note what this does to Chapter \@ref(ar-ma)'s finding that Indian GDP growth is
+white noise around 5%. Growth is white noise *around a mean that moved*. The
+5.02% average is an artefact of averaging four regimes; no single period had it
+as its growth rate.
+
+Both results are correct and they answer different questions. "Is growth
+predictable from last year's growth?" — no. "Has the growth rate been
+constant?" — also no. Only the second question requires breaks to answer, which
+is why running only the ARMA machinery would have concealed the more
+interesting finding.
+:::
+
+## Chow and Bai–Perron compared {#sb-comparison}
+
+| | Chow | Bai–Perron |
+|:--|:--|:--|
+| Break date | known in advance | estimated |
+| Number of breaks | one | several, chosen by criterion |
+| Critical values | standard $F$ | non-standard, account for the search |
+| Main risk | date chosen by looking at the data | trimming hides real breaks |
+
+The rule is simple. If history gives you the date — a policy change, a war, a
+currency reform — use Chow, and say where the date came from. If you are
+looking for breaks, use Bai–Perron and report the trimming you chose along with
+the confidence intervals.
+
+::: {.inr}
+| Stata | R |
+|:--|:--|
+| `estat sbknown, break(k)` | `anova()` on nested models, or `sctest(..., type = "Chow", point = k)` |
+| `estat sbsingle` | `sctest(..., type = "supF", h = trim)` |
+| `xtbreak test y x, hypothesis(1) trim(0.15)` | `sctest(y ~ x, type = "supF", h = 0.15)` |
+| `xtbreak test y x, breaks(m) ...` | `breakpoints(y ~ x, h = trim, breaks = m)` |
+| `xtbreak y x` | `breakpoints(y ~ x, h = trim)`, then `summary()` for the BIC table |
+| — | `confint(bp)` for break-date intervals |
+
+`xtbreak` is a user-written Stata command (`ssc install xtbreak`) while
+`strucchange` is a standard R package. One real difference: `breakpoints()`
+selects the number of breaks by BIC automatically, whereas `xtbreak test`
+requires you to state the hypothesis being tested.
+:::
+
+## Breaks and unit roots, revisited {#sb-unit-roots}
+
+We can now close the loop with Chapter \@ref(unit-roots). Run an ADF test on
+India's log GDP, and then on the residuals from the piecewise trend.
+
+```{r sb-adf-comparison}
+plain <- summary(ur.df(ind$ln, type = "trend", lags = 1))
+detr  <- summary(ur.df(residuals(bp15), type = "drift", lags = 1))
+
+round(c(`ADF on log GDP`           = plain@teststat[1],
+        `5% critical value`        = plain@cval[1, "5pct"],
+        `ADF on piecewise residuals` = detr@teststat[1],
+        `5% critical value `       = detr@cval[1, "5pct"]), 3)
+```
+
+On the raw series the ADF test does not reject: log GDP appears to have a unit
+root. On the residuals from the broken trend it rejects comfortably. Once the
+regime changes are accounted for, what is left looks stationary around a
+piecewise-linear path.
+
+::: {.keyidea}
+"Is Indian GDP a unit root process, or is it trend stationary with breaks in
+the trend?" is not a question these tests can settle. Both descriptions fit the
+data; they imply very different things about whether a recession has permanent
+effects; and distinguishing them requires either far more data or an argument
+from economics rather than from statistics.
+
+The honest report states which description is being adopted and why, and checks
+whether the substantive conclusions survive the other one.
+:::
+
+## Summary {#sb-summary}
+
+- A **structural break** is a change in parameters at some date inside the
+  sample. It makes estimates uninterpretable averages, makes forecasts fail,
+  and corrupts other tests.
+- A break in the mean **destroys the ADF test**. In simulation, a stationary
+  series with a mean shift was identified as stationary 0% of the time, against
+  100% for the same series without the shift.
+- The **Chow test** handles a known date through an interaction dummy and an
+  $F$ test. On savings and income it gives $F = 10.69$, $p = 0.0006$, with the
+  marginal propensity to save falling from 0.080 to 0.015.
+- The Chow test is **invalid if the date was chosen by inspecting the data**.
+- **Bai–Perron** estimates the number and location of breaks, subject to
+  trimming. On India's log GDP: 1978–79, 1990–91 and 2013–14 at 15% trimming;
+  the 20% trim cannot see 1990–91 at all.
+- Segment growth rates are **3.7%, 5.4%, 6.2% and 5.2%** — successive
+  acceleration, obtained without assuming any date.
+- Always report **confidence intervals for break dates**. India's first two are
+  tight to within a year; the third spans 1997–98 to 2014–15.
+
+## Looking ahead {#sb-looking-ahead}
+
+Everything so far has concerned a single series: its persistence, its
+stationarity, its breaks. Economics is rarely about one variable in isolation.
+Inflation and unemployment, money and prices, interest rates and output — the
+interesting questions are about how variables move together, and in which
+direction the influence runs.
+
+The next chapter generalises the autoregression to a system of equations, in
+which every variable is explained by the lagged values of all of them. That
+structure — the vector autoregression — supports questions a single-equation
+model cannot even pose: does $X$ help predict $Y$, how does the system respond
+to a shock, and how much of the variance of one variable is attributable to
+another.
